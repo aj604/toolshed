@@ -32,6 +32,9 @@ Choose one verdict:
 
 ## Return
 
+Output ONLY these exact four plain-text lines — no preamble, no closing
+summary, no markdown bold, no code fences:
+
 ```
 VERDICT:  caused-by-diff | pre-existing | gate-broken
 CAUSE:    2-3 sentences — the mechanism, with the file and identifier or the log line
