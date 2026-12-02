@@ -568,8 +568,8 @@ print(json.dumps({"target_directory": os.path.join(os.getcwd(), "target"),
         return subprocess.run(["git", *map(str, args)], env=self.env, check=True,
                               capture_output=True, text=True).stdout.strip()
 
-    def worktree(self, name, branch, start="main"):
-        path = self.repo / ".claude/worktrees" / name
+    def worktree(self, name, branch, start="main", base_dir=None):
+        path = (Path(base_dir) if base_dir is not None else self.repo / ".claude/worktrees") / name
         self.git("-C", self.repo, "worktree", "add", "-q", "-b", branch, path, start)
         return path
 
@@ -582,11 +582,14 @@ print(json.dumps({"target_directory": os.path.join(os.getcwd(), "target"),
         self.git("-C", self.origin, "update-ref", f"refs/pull/{number}/head", sha)
         self.prs.append({"number": number, "state": state, "headRefName": branch, "baseRefName": base})
 
-    def prune(self, *args):
+    def run_prune(self, *args):
         (self.root / "prs.json").write_text(json.dumps(self.prs))
         script = SKILLS / "orchestrate-issues/scripts/prune_worktrees.py"
-        result = subprocess.run([sys.executable, str(script), "--json", *args], cwd=self.repo,
-                                env=self.env, capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(script), "--json", *map(str, args)], cwd=self.repo,
+                              env=self.env, capture_output=True, text=True)
+
+    def prune(self, *args):
+        result = self.run_prune(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
         return {Path(r["path"]).name: r for r in json.loads(result.stdout)}
 
@@ -688,6 +691,103 @@ print(json.dumps({"target_directory": os.path.join(os.getcwd(), "target"),
         self.assertNotIn("build_dir_removed", got["agent-inside"])
         self.assertEqual(got["agent-open"]["action"], "keep")
         self.assertTrue((builds / "agent-open").is_dir(), "a kept lane keeps its build")
+
+    def test_prunes_custom_relative_worktree_dir_and_prefix(self):
+        custom = self.repo / ".agent-worktrees"
+        merged = self.worktree("lane-merged", "custom-1", base_dir=custom)
+        sha = self.commit(merged, "custom one\n")
+        self.git("-C", merged, "push", "-q", "origin", "custom-1")
+        self.pr(10, sha, "custom-1", "MERGED")
+
+        opened = self.worktree("lane-open", "custom-2", base_dir=custom)
+        sha = self.commit(opened, "custom two\n")
+        self.git("-C", opened, "push", "-q", "origin", "custom-2")
+        self.pr(11, sha, "custom-2", "OPEN")
+
+        dirty = self.worktree("lane-dirty", "custom-3", base_dir=custom)
+        sha = self.commit(dirty, "custom three\n")
+        self.git("-C", dirty, "push", "-q", "origin", "custom-3")
+        self.pr(12, sha, "custom-3", "MERGED")
+        (dirty / "app.txt").write_text("wip\n")
+
+        unpushed = self.worktree("lane-unpushed", "custom-4", base_dir=custom)
+        self.commit(unpushed, "local only\n")
+
+        other = self.worktree("other-merged", "custom-5", base_dir=custom)
+        sha = self.commit(other, "other prefix\n")
+        self.git("-C", other, "push", "-q", "origin", "custom-5")
+        self.pr(13, sha, "custom-5", "MERGED")
+
+        # Default .claude/worktrees/agent-* ignores custom dir completely.
+        self.assertEqual(self.prune(), {})
+
+        got = self.prune("--worktree-dir", ".agent-worktrees", "--prefix", "lane-")
+        self.assertNotIn("other-merged", got, "non-matching prefix must be ignored")
+        self.assertEqual(got["lane-merged"]["action"], "remove", got["lane-merged"])
+        self.assertEqual(got["lane-open"]["action"], "keep")
+        self.assertEqual(got["lane-dirty"]["action"], "keep")
+        self.assertEqual(got["lane-unpushed"]["action"], "keep")
+
+        got = self.prune("--worktree-dir", ".agent-worktrees", "--prefix", "lane-", "--apply")
+        self.assertEqual({n for n, r in got.items() if r["action"] == "removed"}, {"lane-merged"})
+        self.assertFalse(merged.exists())
+        for path in (opened, dirty, unpushed, other):
+            self.assertTrue(path.is_dir())
+
+    def test_prunes_custom_absolute_worktree_dir_with_empty_prefix(self):
+        ext = self.root / "ext-worktrees"
+        direct = self.worktree("t3-merged", "ext-1", base_dir=ext)
+        sha = self.commit(direct, "ext one\n")
+        self.git("-C", direct, "push", "-q", "origin", "ext-1")
+        self.pr(20, sha, "ext-1", "MERGED")
+
+        nested = self.worktree("nested/t3-nested", "ext-2", base_dir=ext)
+        sha = self.commit(nested, "ext nested\n")
+        self.git("-C", nested, "push", "-q", "origin", "ext-2")
+        self.pr(21, sha, "ext-2", "MERGED")
+
+        opened = self.worktree("t3-open", "ext-3", base_dir=ext)
+        sha = self.commit(opened, "ext open\n")
+        self.git("-C", opened, "push", "-q", "origin", "ext-3")
+        self.pr(22, sha, "ext-3", "OPEN")
+
+        unrelated = self.worktree("unrelated", "ext-4", base_dir=self.root)
+        sha = self.commit(unrelated, "unrelated\n")
+        self.git("-C", unrelated, "push", "-q", "origin", "ext-4")
+        self.pr(23, sha, "ext-4", "MERGED")
+
+        claude_wt = self.worktree("agent-other", "ext-5")
+        sha = self.commit(claude_wt, "claude wt\n")
+        self.git("-C", claude_wt, "push", "-q", "origin", "ext-5")
+        self.pr(24, sha, "ext-5", "MERGED")
+
+        got = self.prune("--worktree-dir", str(ext), "--prefix", "", "--apply")
+        self.assertEqual(set(got.keys()), {"t3-merged", "t3-nested", "t3-open"})
+        self.assertEqual({n for n, r in got.items() if r["action"] == "removed"},
+                         {"t3-merged", "t3-nested"})
+        self.assertFalse(direct.exists())
+        self.assertFalse(nested.exists())
+        for path in (opened, unrelated, claude_wt):
+            self.assertTrue(path.is_dir())
+
+    def test_refuses_worktree_dir_at_or_above_repo_root(self):
+        merged = self.worktree("agent-merged", "guard-1")
+        sha = self.commit(merged, "guard one\n")
+        self.git("-C", merged, "push", "-q", "origin", "guard-1")
+        self.pr(30, sha, "guard-1", "MERGED")
+
+        sibling = self.worktree("sibling-merged", "guard-2", base_dir=self.root)
+        sha = self.commit(sibling, "guard two\n")
+        self.git("-C", sibling, "push", "-q", "origin", "guard-2")
+        self.pr(31, sha, "guard-2", "MERGED")
+
+        for unsafe in (".", "..", str(self.repo), str(self.root), "/"):
+            with self.subTest(worktree_dir=unsafe):
+                res = self.run_prune("--worktree-dir", unsafe, "--prefix", "", "--apply")
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("refusing --worktree-dir", res.stderr)
+                self.assertTrue(merged.is_dir())
+                self.assertTrue(sibling.is_dir())
 
 
 if __name__ == "__main__":
