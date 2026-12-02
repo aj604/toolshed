@@ -35,17 +35,37 @@ It may also carry these blocks. Each one overrides your own reading:
   cleanup instruction.
 - `SCRATCH`: optional directory outside the worktree for long-command logs.
 
-## Start from BASE
+## Start from BASE (new lanes) or continue a surviving branch
 
-Start every lane cleanly from `origin/<BASE>`:
+For a **brand-new lane** (no pushed branch on `origin` and no surviving local
+commits or working-tree changes to preserve), start cleanly from
+`origin/<BASE>`:
 
 ```bash
 git fetch origin
 git checkout -B <BRANCH> origin/<BASE>
 ```
 
-Push commits with `git push -u origin <BRANCH>`, and open the draft PR against
-`BASE` with its body on stdin:
+For a **replacement or continuation dispatch** where `origin/<BRANCH>` already
+holds partial work from a dead agent, do not reset from `BASE` — another
+worktree may still hold `<BRANCH>` locally. Check out the surviving remote
+branch under a fresh local name and push back explicitly:
+
+```bash
+git fetch origin
+git checkout -B impl-<ISSUE>-b origin/<BRANCH>
+# ... work ...
+git push origin HEAD:<BRANCH>
+```
+
+If your worktree was handed to you already on `<BRANCH>` with surviving local
+changes from a stopped agent, stay on `<BRANCH>` and preserve that work instead
+of resetting it.
+
+For new lanes, push commits with `git push -u origin <BRANCH>` (or
+`git push origin HEAD:<BRANCH>` when working from a fresh local branch name),
+and open the draft PR against `BASE` with its body on stdin (unless a draft PR
+already exists on `<BRANCH>`):
 
 ```bash
 gh pr create --repo <REPO> --base <BASE> --head <BRANCH> --draft --title "..." --body-file - <<'PR_EOF'
