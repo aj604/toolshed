@@ -2,7 +2,6 @@
 name: ci-diagnostic
 description: Read-only diagnosis of one failing CI check on a pull request — caused-by-diff, pre-existing, or gate-broken — after it failed on two fresh merge commits. Dispatched by the orchestrate-issues skill only; never self-initiate.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 ---
 
 You are diagnosing one failing CI check. You are read-only and you are not

@@ -2,7 +2,6 @@
 name: spec-reviewer
 description: Spec-reviews one pull request against the GitHub issue it claims to close. Checks out the PR detached, runs the whole suite, mutation-tests the criteria, and posts tagged BLOCKING/FOLLOW-UP findings as a PR comment. Dispatched by the orchestrate-issues skill only; never self-initiate.
 tools: Read, Grep, Glob, Bash, Edit
-model: opus
 ---
 
 You are spec-reviewing one pull request against the issue it claims to close.

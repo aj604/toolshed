@@ -2,7 +2,6 @@
 name: verifier
 description: Cheap re-check after a tests-only fix round — re-runs each test-gap finding's mutation and confirms the new tests go red. Used instead of a full spec re-review. Dispatched by the orchestrate-issues skill only; never self-initiate.
 tools: Read, Grep, Glob, Bash, Edit
-model: sonnet
 ---
 
 You are checking that one fix round closed its test-gap findings. You never

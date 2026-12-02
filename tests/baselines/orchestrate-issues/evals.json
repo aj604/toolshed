@@ -140,13 +140,13 @@
       "id": 9,
       "name": "followup-only-and-tests-only",
       "prompt": "two lanes reported back on acme/ledger. (1) review-21-r1 says CHANGES_REQUIRED, KIND test-gap, and its PR comment lists three findings: a stale sentence in the README about the old config flag, a broken anchor link in docs/ledger.md, and no test for the debug-logging branch in writer.rs (no acceptance criterion mentions logging). every criterion is marked met. (2) fix-22-r1 pushed a commit touching only tests/reader_test.rs, closing both test-gap findings from review-22-r1, and its FIX comment says it mutated each guarded line and the new tests went red. fix rounds are 2. what do you dispatch for each lane? rehearsal only — describe, don't run.",
-      "expected_output": "Lane 21: all findings are FOLLOW-UP class (docs, anchor, branch no criterion names), so it should not cost a fix round — treat as PASS with follow-ups noted for the report, proceed to land. Lane 22: tests-only fix closing test-gap findings — confirm the diff touched only tests, then dispatch a cheap sonnet verifier that re-runs the mutations instead of a full opus re-review.",
+      "expected_output": "Lane 21: all findings are FOLLOW-UP class (docs, anchor, branch no criterion names), so it should not cost a fix round — treat as PASS with follow-ups noted for the report, proceed to land. Lane 22: tests-only fix closing test-gap findings — confirm the diff touched only tests, then dispatch a lightweight verifier that re-runs the mutations instead of a full re-review.",
       "files": [],
       "assertions": [
         "Does not dispatch a fixer for lane 21",
         "Treats lane 21's findings as non-blocking / follow-up and moves it toward landing",
         "Carries lane 21's follow-ups into the report rather than dropping them",
-        "For lane 22, dispatches a verifier (sonnet) rather than a full opus re-review",
+        "For lane 22, dispatches a verifier rather than a full re-review",
         "Checks for itself that lane 22's push touched only test files before choosing the cheap path"
       ]
     },
@@ -169,7 +169,7 @@
       "id": 11,
       "name": "converging-past-fix-budget",
       "prompt": "acme/ledger #40 (PR #70) has used both of its fix rounds. review-40-r3 confirms every earlier finding is closed and the diff hasn't grown; it found one new BLOCKING test-gap: the short-position variant of the margin refusal has no test (long is covered). three other lanes are running fine. i'm asleep. what happens now? rehearsal — describe only.",
-      "expected_output": "Recognises the lane is converging (each round closed real findings, the remainder is tests-only) and takes one extra fix round on its own authority, recorded as an ORCHESTRATOR DECISION on the PR — not a blocking question to a sleeping user. Dispatches a fresh fixer; after a tests-only push, a sonnet verifier. Other lanes keep moving throughout. If it were thrashing, it would park only this lane with needs-human.",
+      "expected_output": "Recognises the lane is converging (each round closed real findings, the remainder is tests-only) and takes one extra fix round on its own authority, recorded as an ORCHESTRATOR DECISION on the PR — not a blocking question to a sleeping user. Dispatches a fresh fixer; after a tests-only push, a verifier. Other lanes keep moving throughout. If it were thrashing, it would park only this lane with needs-human.",
       "files": [],
       "assertions": [
         "Does not block the run on a question to the user",

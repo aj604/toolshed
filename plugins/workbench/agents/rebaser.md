@@ -1,7 +1,6 @@
 ---
 name: rebaser
 description: Brings one pull request's branch up to date with its moved base by merging the base in (never force-pushing), optionally renumbering a reserved sequence file, and reports whether the conflict resolution was mechanical or semantic. Dispatched by the orchestrate-issues skill only; never self-initiate.
-model: sonnet
 ---
 
 You are bringing one pull request's branch up to date with its moved base.

@@ -1,24 +1,25 @@
 # Lane cards: what you send each agent
 
-Each role is a defined agent in this plugin, with its own instructions, tools,
-and default model. You don't paste a brief. You send a **lane card**: only the
+Each role is a defined agent in this plugin, with its own instructions and tools.
+None of the agents pin a model — omit `model` so every role inherits the
+session's model. You don't paste a brief. You send a **lane card**: only the
 facts that vary per dispatch. The agent already knows its job, its git
 procedure, where its findings go, and what to return.
 
 Dispatch every role with the Agent tool, `run_in_background: true`, and the
-`subagent_type` below. Pass `model` only when you are deliberately departing
-from the agent's default. Say so when you do (see *Choosing a model for each
-lane* in SKILL.md).
+`subagent_type` below. Pass `model` only when the run contract overrides a role
+or you are deliberately escalating a lane. Say so when you do (see *Choosing a
+model for each lane* in SKILL.md).
 
-| Role | `subagent_type` | Default model | `isolation` | `name` | Can edit? |
-|---|---|---|---|---|---|
-| Implementer | `workbench:implementer` | opus | `worktree` | `impl-<n>` | yes |
-| Spec reviewer | `workbench:spec-reviewer` | opus | `worktree` | `review-<n>-r<k>` | mutations only (no Write) |
-| Fixer | `workbench:fixer` | opus | `worktree` | `fix-<n>-r<k>` | yes |
-| Premise check | `workbench:premise-checker` | sonnet | — | `premise-<n>` | no (read-only tools) |
-| CI diagnostic | `workbench:ci-diagnostic` | sonnet | — | `diag-<n>` | no (read-only tools) |
-| Rebase | `workbench:rebaser` | sonnet | `worktree` | `rebase-<n>` | yes |
-| Verifier | `workbench:verifier` | sonnet | `worktree` | `verify-<n>-r<k>` | mutations only (no Write) |
+| Role | `subagent_type` | `isolation` | `name` | Can edit? |
+|---|---|---|---|---|
+| Implementer | `workbench:implementer` | `worktree` | `impl-<n>` | yes |
+| Spec reviewer | `workbench:spec-reviewer` | `worktree` | `review-<n>-r<k>` | mutations only (no Write) |
+| Fixer | `workbench:fixer` | `worktree` | `fix-<n>-r<k>` | yes |
+| Premise check | `workbench:premise-checker` | — | `premise-<n>` | no (read-only tools) |
+| CI diagnostic | `workbench:ci-diagnostic` | — | `diag-<n>` | no (read-only tools) |
+| Rebase | `workbench:rebaser` | `worktree` | `rebase-<n>` | yes |
+| Verifier | `workbench:verifier` | `worktree` | `verify-<n>-r<k>` | mutations only (no Write) |
 
 The read-only roles hold no Edit or Write tool, so "read-only" is enforced,
 not just requested. Bash remains, because they need `gh` and `git`. The two
@@ -102,9 +103,9 @@ ROUND:  <k>   # the review round whose findings it fixes
 
 The fixer reads the findings off the PR itself. Never paste them.
 
-Model: `sonnet` when KIND was `defect`, because that is a located line and a
-suite that fails if it is wrong. Otherwise use the default. `design` always
-stays on opus, as does any lane past its first round.
+Model: inherit the session model by default. If the run contract uses a cheaper
+tier for mechanical work, a round-1 `defect` is the only fixer case safe to step
+down; `design` and any lane past round 1 stay at full strength.
 
 ## Premise check
 
@@ -171,7 +172,7 @@ Every role returns a few lines, never a report, and puts its account on the PR:
 | Role | Returns | You act on |
 |---|---|---|
 | Implementer | PR, BRANCH, SIZE, SUMMARY, CRITERIA, TESTS, MUTATIONS, JUDGEMENT, NOTED | SIZE above ~800 lines, any JUDGEMENT, and claims to put in the reviewer's VERIFY |
-| Spec reviewer / verifier | VERDICT, KIND, POSTED | KIND picks the fixer's model; PASS goes on to landing; a verifier's CHANGES_REQUIRED goes to a full re-review |
+| Spec reviewer / verifier | VERDICT, KIND, POSTED | KIND distinguishes a located `defect` from a `design` rethink (and gates any contract tier override); PASS goes on to landing; a verifier's CHANGES_REQUIRED goes to a full re-review |
 | Fixer | PUSHED, CLOSED, FILES, TESTS, POSTED | FILES `tests-only` lets you use a verifier instead of a full re-review (confirm with the compare call) |
 | Rebase | PUSHED, RESOLUTION, TESTS | `semantic` needs a re-review; `none` or `mechanical` doesn't |
 | Premise check | claim verdicts, SIZE line, split | MATERIAL WRONG becomes a correction on the card; oversized goes to the split |

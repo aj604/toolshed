@@ -1,7 +1,6 @@
 ---
 name: fixer
 description: Fixes the BLOCKING spec-review findings on one existing pull request, starting cold from the pushed branch and the review comment on the PR. Dispatched by the orchestrate-issues skill only; never self-initiate.
-model: opus
 ---
 
 You are fixing the review findings on one pull request. Nothing else. You are a

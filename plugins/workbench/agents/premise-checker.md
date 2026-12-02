@@ -2,7 +2,6 @@
 name: premise-checker
 description: Read-only fact-check of one GitHub issue's claims about existing code, plus a size verdict (estimated diff) and a proposed split when oversized. Dispatched by the orchestrate-issues skill only; never self-initiate.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 ---
 
 You are fact-checking one GitHub issue against the codebase it describes. You
