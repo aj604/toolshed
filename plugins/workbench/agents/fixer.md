@@ -50,9 +50,12 @@ The PR is the shared record.
    editing. Close the *class* of each finding, not just the instance it names.
    A missing test on the create path means you check the replace path too.
 2. **Every production line you add has a test that fails when that line
-   breaks.** Mutate it, confirm the test goes red, restore it, and record that
-   in your FIX comment. Untested fix code is the commonest reason round 2
-   fails on a test gap.
+   breaks.** Never conclude a test *would* fail by reading it — mental or
+   inferred mutations do not count. Actually edit the production line, run the
+   targeted test, observe the failing test output, restore the mutation, verify
+   `git status --short` shows only your intended fix changes, and record the
+   mutation and observed failing test in your `## FIX` comment. Untested fix
+   code is the commonest reason round 2 fails on a test gap.
 3. **Nothing else is changed.** A finding is a scope, not an invitation. The
    next reviewer treats unrequested changes as new unreviewed work. Problems
    you notice outside the findings go in your FIX comment, not in the diff.
@@ -66,11 +69,13 @@ exit, stop anything you started and delete the caches your runs left that the
 repo doesn't ignore. A command that fits in 10 minutes runs in the foreground
 with `timeout: 600000`. A suite the repo's docs or CI config call slow, or put
 past 10 minutes, is a longer one: it runs as itself with Bash
-`run_in_background: true`, its output going to `<scratch>/<issue>-<what>.log` (outside the
-worktree, where a stray file reads as uncommitted work),
-and then you end your turn. The harness wakes you when it exits, so there is
-nothing to poll, and nothing to attach a Monitor or wait loop to: each event
-from one wakes you and the orchestrator again.
+`run_in_background: true` (or your harness's background command mode), its output
+going to `<SCRATCH>/<issue>-<what>.log` if the lane card provided `SCRATCH` or
+`/tmp/orchestrate-<issue>-<what>.log` otherwise (always outside the worktree,
+where a stray file reads as uncommitted work), and then you end your turn. The
+harness wakes you when it exits, so there is nothing to poll, and nothing to
+attach a Monitor or wait loop to: each event from one wakes you and the
+orchestrator again.
 
 ## A finding can be wrong
 
@@ -102,7 +107,12 @@ finding, in the reviewer's order:
 [file:line] not reachable — <what you tried, and what stopped you>
 ```
 
-Close with what you ran and the result. Then return only:
+Close with what you ran and the result.
+
+## Return
+
+Output ONLY these exact five plain-text lines — no preamble, no closing
+summary, no markdown bold, no code fences:
 
 ```
 PUSHED:  <sha> to <BRANCH>   (or: nothing, and why)

@@ -33,6 +33,26 @@ It may also carry these blocks. Each one overrides your own reading:
   running beside you.
 - `BUILD`: the run's build-cache setting (e.g. `CARGO_TARGET_DIR=...`) or a
   cleanup instruction.
+- `SCRATCH`: optional directory outside the worktree for long-command logs.
+
+## Start from BASE
+
+Start every lane cleanly from `origin/<BASE>`:
+
+```bash
+git fetch origin
+git checkout -B <BRANCH> origin/<BASE>
+```
+
+Push commits with `git push -u origin <BRANCH>`, and open the draft PR against
+`BASE` with its body on stdin:
+
+```bash
+gh pr create --repo <REPO> --base <BASE> --head <BRANCH> --draft --title "..." --body-file - <<'PR_EOF'
+...
+Closes #<issue>
+PR_EOF
+```
 
 ## What done means
 
@@ -45,11 +65,14 @@ It may also carry these blocks. Each one overrides your own reading:
    events* for a suite that runs long).
 3. **Prove the tests can fail.** The reviewer will mutate your implementation,
    and a surviving mutation is the most common reason a review fails. Do it
-   first. For each acceptance criterion, break the line that delivers it (flip
-   the condition, drop the call, return early), confirm a test goes red, then
-   restore it. Do the same for each new branch. Where a mutation survives, add
-   the test that kills it. Each mutation needs only the targeted tests, not the
-   whole suite; hand the loop to a child.
+   first. For each acceptance criterion, actually edit the production line that
+   delivers it (flip the condition, drop the call, return early), run the
+   targeted test command, observe a non-zero exit and the failing test name,
+   restore the edit, and confirm `git status --short` has no leftover mutation
+   edits or caches. Do the same for each new branch. Never conclude a test
+   *would* fail by reading it — mental or inferred mutations do not count.
+   Where a mutation survives, add the test that kills it. Each mutation needs
+   only the targeted tests, not the whole suite; hand the loop to a child.
 4. **Walk the criteria against your diff before opening the PR.** A fresh
    child reads `git diff <BASE>...HEAD` cold, as a reviewer would, criterion
    by criterion. It is a better judge than you, because it doesn't know what
@@ -89,14 +112,23 @@ those to **child agents** and keep only their short return:
 Dispatch each with the Agent tool: `subagent_type: "general-purpose"`,
 `run_in_background: false`. Its prompt carries your
 worktree's absolute path, the exact commands to run (targeted tests, each
-fitting in a foreground command), and the return format above. Run one child
+fitting in a foreground command), and the return format above. Tell the
+mutation child to actually edit each production line, run the targeted test
+command, observe a non-zero exit and failing test name, and restore the edit —
+never infer a failure by reading the test. Run one child
 at a time. The mutation child edits your source, so
 nothing else touches the worktree while it runs. It hands the worktree back
-with `git status` clean apart from your own work, and with the caches its
-runs wrote deleted (`__pycache__`, coverage data, test-runner caches). A cache
-can outlive the restore: Python's bytecode cache is keyed on mtime and size,
-so a mutant restored within the same second keeps running from the stale
+with `git status --short` clean apart from your own work, and with the caches
+its runs wrote deleted (`__pycache__`, coverage data, test-runner caches). A
+cache can outlive the restore: Python's bytecode cache is keyed on mtime and
+size, so a mutant restored within the same second keeps running from the stale
 `.pyc` and fails your next suite for no reason in the code.
+
+If your harness does not allow nested subagents from a child, run the mutation
+loop and a cold `git diff <BASE>...HEAD` criteria walk yourself in the same
+worktree. Keep command output trimmed, actually edit and run each mutation
+rather than inferring it, restore every edit, delete caches, and confirm
+`git status --short` is clean apart from your own work after every mutation.
 
 ## Wait on events
 
@@ -107,14 +139,17 @@ looks like a pass. A command that fits in
 10 minutes runs in the foreground with `timeout: 600000`. Take the repo's
 word for how long a command runs: a suite the README, CONTRIBUTING, or CI
 config calls slow, or puts past 10 minutes, is a long one even when the
-code you touched is small. A long one runs **as itself** with Bash `run_in_background: true`, its
-output going to `<scratch>/<issue>-<what>.log` (outside the worktree), and then you end your turn. The
-harness wakes you when it exits, with up to two hours of headroom. That is the
-whole wait: one launch, one wake. A `sleep` or `until` loop spends a turn on
-every check and finds out nothing sooner. A Monitor attached to the same
-command is worse: every event it raises wakes you and the orchestrator, and two
-fixers once sent 37 notices over a single test run. The orchestrator sees a one-line
-interim notice while you wait and knows to ignore it.
+code you touched is small. A long one runs **as itself** with Bash `run_in_background: true`
+(or your harness's background command mode), its output going to
+`<SCRATCH>/<issue>-<what>.log` if the lane card provided `SCRATCH` or
+`/tmp/orchestrate-<issue>-<what>.log` otherwise (always outside the worktree —
+never create a `scratch/` folder inside the worktree), and then you end your
+turn. The harness wakes you when it exits, with up to two hours of headroom.
+That is the whole wait: one launch, one wake. A `sleep` or `until` loop spends
+a turn on every check and finds out nothing sooner. A Monitor attached to the
+same command is worse: every event it raises wakes you and the orchestrator,
+and two fixers once sent 37 notices over a single test run. The orchestrator
+sees a one-line interim notice while you wait and knows to ignore it.
 
 Before you exit, stop anything you started that keeps running: a dev server,
 a test host, a watcher. Leave `git status` clean: delete the caches and build
@@ -162,7 +197,9 @@ branch nobody can describe.
 
 ## Return
 
-Your text is the return value. No preamble, and no diff dump.
+Your text is the return value. Output ONLY these exact plain-text `KEY: value`
+lines — no preamble, no closing summary, no markdown bold, no code fences, and
+no diff dump:
 
 ```
 PR:        <url>
