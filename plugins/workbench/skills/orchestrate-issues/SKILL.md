@@ -58,9 +58,9 @@ whenever the conversation grows long — long runs drift even without compaction
   `frontier.py` (`Closes #<n>` only fires on the default branch), then run
   `prune_worktrees.py --apply --pr <pr>`.
 - **Verify before reporting.** MUST report only claims, dispatches, merges, and
-  closes whose tool calls actually succeeded in this turn; NEVER report a lane
-  as "running" without verifying it against the live agent list or
-  worktree/process state in this turn.
+  closes whose tool calls actually succeeded (or whose state was verified
+  against GitHub); NEVER report a lane as "running" without verifying it
+  against the live agent list or worktree/process state in this turn.
 
 ### Event → action routing
 
@@ -967,9 +967,9 @@ Then report:
 
 **Verify before reporting — report only what you actually did.**
 **Never narrate a claim, dispatch, merge, or issue close in the past tense
-unless its tool call succeeded in this turn, and never report a lane as
-"running" without verifying it against the live agent list or worktree/process
-state in this turn.**
+unless its tool call actually succeeded (or you verified its state against
+GitHub), and never report a lane as "running" without verifying it against the
+live agent list or worktree/process state in this turn.**
 
 "Both issues claimed and two lanes dispatched" is a claim about the state of
 GitHub, and it is either true or it is a lie you will believe yourself next
