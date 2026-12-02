@@ -24,6 +24,58 @@ find what's unblocked, dispatch someone to build it, get it reviewed, land it,
 and let the merge open the next edge. You do this until the graph is done, a
 lane needs a human, or the graph proves it can't finish.
 
+## Quick reference: hard invariants & routing
+
+Read this block before your first dispatch, after any compaction or resume, and
+**re-anchor on it (plus `references/lane-cards.md`) after every ~5 merges** or
+whenever the conversation grows long — long runs drift even without compaction.
+
+### Hard invariants
+
+- **Never implement, commit, merge locally, or review diffs yourself.**
+  - *Allowed:* read-only `git`, `gh`, skill scripts (`frontier.py`,
+    `prune_worktrees.py`), subagent dispatch, and PR merges via `gh pr merge`.
+  - *Forbidden:* editing or writing repo files, `git commit`, `git merge`,
+    checking out feature branches, or approving a fix by reading the diff
+    yourself. Every repo change goes to a subagent; every review goes to a
+    reviewer (or verifier after a confirmed tests-only fix).
+- **One agent, one job.** NEVER wake a finished agent (`SendMessage` or
+  equivalent) for a fix round or re-review; MUST always dispatch a fresh fixer
+  or fresh reviewer. Messaging an agent is strictly for short mid-flight
+  corrections to a *still-running* agent.
+- **Never block the run on a single-lane question.** NEVER call your harness's
+  blocking question tool (`AskUserQuestion` or equivalent) after the first
+  dispatch unless the *entire* graph is blocked on one answer. Decide within
+  the contract (`## ORCHESTRATOR DECISION`) or park only the blocked lane with
+  `needs-human` (`## OWNER DECISION NEEDED`).
+- **Never merge red, bypass protection, or chain `gh pr merge`.** NEVER merge
+  over red checks, NEVER bypass branch protection (`--admin`, ruleset edits,
+  `gh api` or other alternate merge routes), and NEVER chain `gh pr merge` with
+  `&&` or `;`. Re-read the current head's check rollup first, then merge as a
+  standalone command with `--match-head-commit <headRefOid>`.
+- **Close and prune after every merge.** After every merge off the default
+  branch, MUST manually verify and close the issue **BEFORE** re-querying
+  `frontier.py` (`Closes #<n>` only fires on the default branch), then run
+  `prune_worktrees.py --apply --pr <pr>`.
+- **Verify before reporting.** MUST report only claims, dispatches, merges, and
+  closes whose tool calls actually succeeded (or whose state was verified
+  against GitHub); NEVER report a lane as "running" without verifying it
+  against the live agent list or worktree/process state in this turn.
+
+### Event → action routing
+
+| Event | Exact next action |
+|---|---|
+| **Ready issue** | Claim (`gh issue edit <n> --add-assignee @me`), check premise/size (split under contract if oversized; apply `needs-human` if human-gated), resolve base branch plus any fence or `RESERVED:` number, and dispatch a fresh `workbench:implementer` in an isolated worktree. |
+| **Waiting notice** (agent waiting on its own background work) | Make **0 tool calls** and output at most `waiting`. Not a hand-back — no `frontier.py`, no `gh`, no agent list, no status recap, no message to the agent. |
+| **Implementer hand-back** | If the base moved with a conflict or relevant interface change underneath, dispatch `workbench:rebaser` first; otherwise dispatch a fresh `workbench:spec-reviewer` in a worktree with `--- VERIFY ---` populated from the implementer's claims. |
+| **Review `CHANGES_REQUIRED`** | If every finding is `FOLLOW-UP`, treat as `PASS` and carry follow-ups to the final report. If `BLOCKING` and within fix budget (or converging with a tests-only remainder for the +1 contract round), dispatch a fresh `workbench:fixer` (add `CATCH UP: <base>` if behind); if past budget and thrashing, park only this lane with `needs-human`. |
+| **Tests-only fix closing test-gaps** | Confirm via `gh api repos/OWNER/REPO/compare/<reviewed-sha>...<head-sha>` that every changed file is a test file; if confirmed, dispatch `workbench:verifier`. If any production file changed, or if the verifier returns `CHANGES_REQUIRED`, dispatch a fresh `workbench:spec-reviewer`. |
+| **Review `PASS`** | Under `auto`: run Step 5's unchained landing sequence (update-branch if behind → `gh pr ready` → background `gh pr checks --watch` → stop & wait → standalone rollup check → standalone `gh pr merge --match-head-commit` → verify/close issue → `prune_worktrees.py --apply --pr <pr>` → re-query `frontier.py`). Under `ask`: mark ready and park. |
+| **Red CI strike 2 on fresh merge commit** | Dispatch read-only `workbench:ci-diagnostic` (never a fixer first). Fix a PR defect or blocking pre-existing flake immediately via a fresh agent; repair a broken gate as its own first-class reviewed node. Never merge over red or bypass. |
+| **Silent lane past threshold** (~90m implementer; ~45m other roles or since last waiting notice) | Check liveness **before** advancing anything: active agent list, worktree mtime/`lsof`, and GitHub. If dead, stop the old task and dispatch a fresh replacement `<name>-b` (after two identical deaths, split or park — do not dispatch a third). |
+| **Graph complete on feature branch** | If the default branch moved, dispatch `workbench:rebaser` at the landing PR; open (or mark ready) one landing PR (integration → default, merge commit, left for the user to merge); run `prune_worktrees.py --apply`; deliver the Step 6 report with the landing PR first. |
+
 ## The one rule: you never implement
 
 Nothing in the repo changes by your hand. No source edit, no doc, no test, no
@@ -67,8 +119,9 @@ premises. Or implement and open the PR. Or review the diff. Or fix the findings.
 Never two of those, and never the same job twice.
 
 So when review comes back `CHANGES_REQUIRED` you dispatch a **fresh** fixer. You
-don't wake the implementer with `SendMessage`, and you don't send the re-review
-to the reviewer that wrote the findings.
+don't wake the implementer (e.g. with `SendMessage` or your harness's
+agent-messaging tool), and you don't send the re-review to the reviewer that
+wrote the findings.
 
 That is the opposite of the obvious move — the implementer still has the
 worktree and the reasoning, so reusing it looks free. It isn't:
@@ -99,11 +152,12 @@ diff that grows to satisfy a misreading.
 
 ## The third rule: a question parks one lane, never the run
 
-Once the first agent is dispatched, you do not call `AskUserQuestion`. It blocks
-you, and while you're blocked nothing advances: reviews that came back don't get
-fixers, green PRs don't merge, merges don't open edges. Across past runs this was
-the single largest cost — more than half the wall clock, in runs where every lane
-had finished and was waiting behind one question the user answered hours later.
+Once the first agent is dispatched, you do not call your harness's blocking
+question tool (`AskUserQuestion` or equivalent). It blocks you, and while
+you're blocked nothing advances: reviews that came back don't get fixers, green
+PRs don't merge, merges don't open edges. Across past runs this was the single
+largest cost — more than half the wall clock, in runs where every lane had
+finished and was waiting behind one question the user answered hours later.
 The work then landed within minutes of the answer. And the answer was the
 orchestrator's own recommendation about nine times in ten; the exceptions granted
 *more* autonomy, not less.
@@ -133,20 +187,21 @@ By default, omit `model` on every dispatch so every role inherits the session's
 model. None of the bundled agents pin a model. Do not hardcode a model tier in
 dispatches unless the run contract says to.
 
-If the user wants to override models per role — for example, running mechanical
-checks on a faster/cheaper tier, or escalating a stuck lane to a stronger model
-— agree that split in the run contract and pass `model` only on the roles the
-contract overrides.
+If the user wants to override models or reasoning effort per role — for
+example, running mechanical checks on a faster/lower-reasoning tier (or lowered
+thinking effort), or escalating a stuck lane to a stronger model — agree that
+split in the run contract and pass `model` (or reasoning-effort options) only on
+the roles the contract overrides.
 
 | Role | Default | If overriding in the run contract |
 |---|---|---|
-| Implementer | inherit session model | Makes design decisions nobody downstream sees; keep at full strength unless the issue passes the three-part test below. |
-| Spec reviewer and re-reviewer | inherit session model | The only gate between a plausible-but-wrong diff and the target branch; reads a diff rather than writing code, so cheapening it saves little and risks the gate. |
-| Fixer | inherit session model | A round-1 `defect` can qualify for a cheaper tier; a `design` finding or any lane past round 1 stays at full strength. |
-| Premise check | inherit session model | Mechanical: a closed list of claims, each answer checkable at a `file:line`. Safe candidate for a cheaper tier. |
-| CI diagnostic | inherit session model | Mechanical: trace a failing log against the diff and base runs. Safe candidate for a cheaper tier. |
-| Rebase | inherit session model | Mechanical: one named merge/renumber operation, verified by CI. Safe candidate for a cheaper tier. |
-| Verifier (tests-only re-check) | inherit session model | Mechanical: named mutations, each either turning a test red or not. Safe candidate for a cheaper tier. |
+| Implementer | inherit session model | Makes design decisions nobody downstream sees; keep at full reasoning strength unless the issue passes the three-part test below. |
+| Spec reviewer and re-reviewer | inherit session model | The only gate between a plausible-but-wrong diff and the target branch; reads a diff rather than writing code, so weakening it saves little and risks the gate. Keep at full reasoning strength. |
+| Fixer | inherit session model | A round-1 `defect` can qualify for a faster/lower-reasoning tier; a `design` finding or any lane past round 1 stays at full reasoning strength. |
+| Premise check | inherit session model | Mechanical: a closed list of claims, each answer checkable at a `file:line`. Safe candidate for a fast/lower-reasoning tier. |
+| CI diagnostic | inherit session model | Mechanical: trace a failing log against the diff and base runs. Safe candidate for a fast/lower-reasoning tier. |
+| Rebase | inherit session model | Mechanical: one named merge/renumber operation, verified by CI. Safe candidate for a fast/lower-reasoning tier. |
+| Verifier (tests-only re-check) | inherit session model | Mechanical: named mutations, each either turning a test red or not. Safe candidate for a fast/lower-reasoning tier. |
 
 ### When stepping down a role is safe
 
@@ -172,10 +227,19 @@ Keep a fixer at full strength whenever the reviewer classified the round as
 the fix is a rethink, not a patch. A fixer at a weaker tier than the one that
 produced a design mistake tends to produce another one.
 
-Avoid tiny/small-context tiers even where a task would technically qualify.
-Their context ceiling is a fraction of full tiers, so they fail differently and
-worse: not a wrong answer you can review, but an agent that stops mid-job. In an
-unattended loop the saving isn't worth having.
+Distinguish **large-context fast/lower-reasoning tiers** (or lowered thinking
+effort on a full-context model) from **small-context or ultra-light tiers**:
+
+- **Fast/lower-reasoning tiers (or lowered thinking effort)** fit bounded
+  mechanical checks (`premise-checker`, `ci-diagnostic`, `rebaser`, `verifier`,
+  and round-1 `defect` fixers) when the run contract opts in. Keep
+  `implementer`, `spec-reviewer`, and `design` fixers at full reasoning
+  strength.
+- **Small-context and ultra-light tiers** should be avoided even where a task
+  would technically qualify. Small-context tiers carry a fraction of full-tier
+  context and die mid-job without a reviewable result; ultra-light tiers cut
+  corners or silently drop steps in multi-tool verification loops. In an
+  unattended loop the saving isn't worth having.
 
 State the model policy in the run contract (`inherit session model` by default),
 and say out loud whenever a lane departs from it — especially when stepping down
@@ -199,10 +263,12 @@ only for what you can't infer:
 - *Scope* — one of: a parent issue whose sub-issues form the graph, a label, a
   milestone, or an explicit issue list.
 
-**Confirm you are standing in the code repo.** `isolation: "worktree"` branches
-the repo *you* are running in, not the repo named on the lane card. Get this wrong
-and every implementer commits to the wrong repository and dies at first push —
-after doing all the work, which is the expensive way to fail.
+**Confirm you are standing in the code repo.** Worktree isolation
+(`isolation: "worktree"` in Claude Code, or your harness's isolated-worktree
+mode) branches the repo *you* are running in, not the repo named on the lane
+card. Get this wrong and every implementer commits to the wrong repository and
+dies at first push — after doing all the work, which is the expensive way to
+fail.
 
 ```bash
 git -C . remote get-url origin      # what repo am I actually in?
@@ -388,18 +454,20 @@ escalates:
 1. **Query** the frontier.
 2. **Fill lanes.** Dispatch ready issues until `in_flight` hits the concurrency
    cap. Lowest issue number first — earlier issues usually lay groundwork.
-3. **Wait.** Background agents notify you on completion; you don't poll. A
-   notice that an agent "is waiting on its own background work" is not a
-   hand-back: its suite is running, usually for ten minutes or more. The turn
-   it costs you resends your whole context, so spend nothing more on it: no
-   tool call, no status text, at most the word "waiting". It is still that
-   lane's latest sign of life, and the only thing you owe it is the next
-   check: whenever something wakes you, any lane that has been silent longer
-   than its role should take (about 90 minutes for an implementer, 45 for
-   anything else, or 45 since its last waiting notice) gets looked at before
-   you advance anything (`references/troubleshooting.md`, *A lane goes
-   quiet*). Never end a turn with nothing in flight that will wake you: if every
-   lane is parked on the human, that is the end of the run, and Step 6 applies.
+3. **Wait.** Background agents notify you on completion; you don't poll.
+   - **Waiting-notice rule (literal):** When the only new event is a notice
+     that an agent "is waiting on its own background work", it is **not** a
+     hand-back — its suite is running, usually for ten minutes or more, and
+     the turn it costs you resends your whole context. Make **0 tool calls**
+     (no `frontier.py`, no `gh`, no agent list, no `SendMessage` or message to
+     the agent) and output at most `waiting` (no status recap).
+   - That notice is still that lane's latest sign of life. Whenever a real
+     event wakes you, any lane that has been silent longer than its role should
+     take (about 90 minutes for an implementer, 45 for anything else, or 45
+     since its last waiting notice) gets looked at before you advance anything
+     (`references/troubleshooting.md`, *A lane goes quiet*).
+   - Never end a turn with nothing in flight that will wake you: if every lane
+     is parked on the human, that is the end of the run, and Step 6 applies.
 4. **Advance** whichever lane reported back (review → land), then go to 1.
 5. **Rebase the survivors.** A merge moves the integration branch under every other
    in-flight lane. See below.
@@ -480,12 +548,13 @@ what the code does, and the rebase agent's report says which it was.
 That's ordinary lane maintenance, not a review failure — don't spend a fix round
 on it, and don't count it against the lane.
 
-**Mid-flight corrections are the one use of `SendMessage`.** The second rule
-forbids *waking a finished agent* to do a new job. Telling a *still-running*
-agent that its ground moved — a base branch it must rebase onto, a CI change
-that alters what green means, an owner decision that settles the ambiguity it is
-working through — is different: it's cheaper than letting it finish wrong, and
-the agent's context hasn't ended. Keep these to one or two lines of fact.
+**Mid-flight corrections are the one use of agent messaging (`SendMessage` or
+equivalent).** The second rule forbids *waking a finished agent* to do a new
+job. Telling a *still-running* agent that its ground moved — a base branch it
+must rebase onto, a CI change that alters what green means, an owner decision
+that settles the ambiguity it is working through — is different: it's cheaper
+than letting it finish wrong, and the agent's context hasn't ended. Keep these
+to one or two lines of fact.
 
 ## Step 3 — Dispatch an implementer
 
@@ -546,14 +615,15 @@ stop-before-you-run-out rule do its job.
 implementer has to know the issue is wrong on that point, or it will follow
 the original wording.
 
-**Dispatch** `workbench:implementer` with `run_in_background: true`,
-`isolation: "worktree"`, and `name: "impl-<n>"`. Send its lane card from
-`references/lane-cards.md`, with the full issue body inlined. The agent
-already knows the rest: whole-suite runs, self-mutation and a criteria walk
-before opening the PR (both through its own child agents), waiting on long
-commands without polling, holding its BASE, pushing after each criterion,
-scratch-file naming, and a draft PR with `Closes #<n>`. Its job ends when the draft PR is open, and
-nothing later in this loop messages it.
+**Dispatch** `workbench:implementer` via your harness's subagent tool (`Agent`
+with `run_in_background: true`, `isolation: "worktree"`, and `name: "impl-<n>"`
+in Claude Code; see `references/lane-cards.md` for dispatching outside Claude
+Code). Send its lane card from `references/lane-cards.md`, with the full issue
+body inlined. The agent already knows the rest: whole-suite runs, self-mutation
+and a criteria walk before opening the PR (both through its own child agents),
+waiting on long commands without polling, holding its BASE, pushing after each
+criterion, scratch-file naming, and a draft PR with `Closes #<n>`. Its job ends
+when the draft PR is open, and nothing later in this loop messages it.
 
 **Carry forward what earlier lanes established.** By the third node you know
 things no issue body says: the protocol shape node two built, the guard node
@@ -673,18 +743,51 @@ round on your own authority, per the contract. A thrashing one parks.
 
 ## Step 5 — Land
 
-On `PASS`, with `auto` merge authority:
+On `PASS`, with `auto` merge authority, run these five steps separately —
+**never** chain them with `&&` or `;`:
 
-```bash
-gh pr update-branch <pr> --repo OWNER/REPO   # only if behind; do this FIRST, so green means green on the head you merge
-gh pr ready <pr> --repo OWNER/REPO
-# run_in_background: true — skip only where no checks run at all (see "When no checks ran")
-gh pr checks <pr> --repo OWNER/REPO --watch --interval 60 --fail-fast
-# ...then, when that background command reports back, as its own command:
-gh pr view <pr> --repo OWNER/REPO --json headRefOid,mergeStateStatus,statusCheckRollup
-# ...and only if that shows the whole run green, as its own command:
-gh pr merge <pr> --repo OWNER/REPO --squash --delete-branch --match-head-commit <headRefOid>
-```
+1. **Update the branch if behind** (skip if already up to date). Do this first
+   so green means green on the head you merge:
+
+   ```bash
+   gh pr update-branch <pr> --repo OWNER/REPO
+   ```
+
+2. **Mark the PR ready for review:**
+
+   ```bash
+   gh pr ready <pr> --repo OWNER/REPO
+   ```
+
+3. **Launch CI watch in the background** (skip only where no checks run at all
+   — see *When no checks ran*). Run it backgrounded (`Bash` with
+   `run_in_background: true` in Claude Code, or your harness's async/background
+   command mode — never foreground):
+
+   ```bash
+   gh pr checks <pr> --repo OWNER/REPO --watch --interval 60 --fail-fast
+   ```
+
+   **STOP this lane here and wait for the background watch to complete.** Do
+   not run step 4 or step 5 in the same turn.
+
+4. **After the watch completes, run a standalone read of the current head:**
+
+   ```bash
+   gh pr view <pr> --repo OWNER/REPO --json headRefOid,mergeStateStatus,statusCheckRollup
+   ```
+
+   **STOP and verify** every check in `statusCheckRollup` is `SUCCESS`,
+   `SKIPPED`, or `NEUTRAL` for this `headRefOid`, the real suites actually ran
+   (not a skipped draft run), and `mergeStateStatus` is `CLEAN`.
+
+5. **Only then, as its own standalone command (never chained), merge pinned to
+   that verified head SHA** (after confirming the PR body's only `Closes` line
+   names this lane's issue):
+
+   ```bash
+   gh pr merge <pr> --repo OWNER/REPO --squash --delete-branch --match-head-commit <headRefOid>
+   ```
 
 **Green means the whole run, on the head you merge.** The watch reporting back
 is a prompt to look, not a verdict. Read the rollup for the current head and
@@ -730,7 +833,8 @@ make it green by another route, such as re-triggering a deploy.
 
 **Never watch CI in the foreground.** A foreground `--watch` blocks you exactly
 like a question does — in one past run for 140 minutes, while finished lanes
-queued behind it. Run it with `run_in_background: true` and advance the lane
+queued behind it. Run it backgrounded (`Bash` with `run_in_background: true` in
+Claude Code, or your harness's background command mode) and advance the lane
 when it reports. `--interval 60` matters too: several watches polling at the
 default interval drained the API rate limit in one run, and then every `gh` call
 failed.
@@ -861,18 +965,26 @@ Then report:
 - FOLLOW-UP findings reviewers left on merged PRs, and follow-up issues filed
 - Worktrees the sweep kept, with its reason for each
 
-**Report only what you actually did.** "Both issues claimed and two lanes
-dispatched" is a claim about the state of GitHub, and it is either true or it is
-a lie you will believe yourself next cycle. The failure is easy to fall into:
-you write the plan, the plan is good, and you narrate it in the past tense
-without having run the commands. Then you resume from your own summary, skip the
-claim step because you "already did it", and dispatch twice onto the same issue.
+**Verify before reporting — report only what you actually did.**
+**Never narrate a claim, dispatch, merge, or issue close in the past tense
+unless its tool call actually succeeded (or you verified its state against
+GitHub), and never report a lane as "running" without verifying it against the
+live agent list or worktree/process state in this turn.**
 
-The same goes for "still running". A lane is running when the agent list
-says so now, not because you dispatched it and heard nothing since. One run
-told the user an implementer was "still going" twice, and carried that through
-a compaction, eighteen hours after the agent had died in its first minute.
-Check before every status line that names a lane as in flight.
+"Both issues claimed and two lanes dispatched" is a claim about the state of
+GitHub, and it is either true or it is a lie you will believe yourself next
+cycle. The failure is easy to fall into: you write the plan, the plan is good,
+and you narrate it in the past tense without having run the commands. Then you
+resume from your own summary, skip the claim step because you "already did it",
+and dispatch twice onto the same issue.
+
+The same goes for "still running". A lane is running when the harness's active
+agent list (`ListAgents` in Claude Code, or your harness's subagent/task list)
+or live worktree/process state says so now, not because you dispatched it and
+heard nothing since. One run told the user an implementer was "still going"
+twice, and carried that through a compaction, eighteen hours after the agent
+had died in its first minute. Check before every status line that names a lane
+as in flight.
 
 The user is away — your report is the only thing standing between them and a
 silent mess. If a step didn't run, say it didn't. If you're unsure whether a
@@ -892,8 +1004,8 @@ improvised move was the wrong one.
 ## Reference files
 
 - `references/lane-cards.md` — the `subagent_type` for each of the seven role
-  agents, the lane card each one takes, and what each returns. Read before the
-  first dispatch.
+  agents, the lane card each one takes, what each returns, and how to dispatch
+  them in Claude Code or other harnesses. Read before the first dispatch.
 - `references/troubleshooting.md` — the flaky/broken-gate protocol and the
   recovery for each way a run has gone wrong before.
 - `references/github-recipes.md` — `gh` commands for dependencies, claims, PRs,
