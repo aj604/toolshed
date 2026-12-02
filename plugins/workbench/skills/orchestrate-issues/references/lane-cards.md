@@ -34,6 +34,32 @@ guessing if the issue is thin.
 optional block is noise. A missing required field becomes an agent that
 guesses.
 
+## Dispatching outside Claude Code
+
+When running in another harness (such as Antigravity, T3 Code, Gemini CLI, or
+Codex), keep the same roles, lane cards, and boundaries, and map the dispatch
+primitives as follows:
+
+- **Role prompt fallback:** If the harness does not auto-load
+  `plugins/workbench/agents/*.md` as named `subagent_type`s, read the
+  corresponding `agents/<role>.md` file (stripping YAML frontmatter if needed)
+  and prepend it verbatim above the lane card in the child prompt — never
+  summarize or paraphrase it.
+- **Worktree isolation & async execution:** Map `isolation: "worktree"` +
+  `run_in_background: true` to the harness's isolated worktree + async
+  delegation mechanism (for example, `delegate_task` with
+  `isolation: "worktree"` and `mode: "async"`, or equivalent).
+- **Tool-restriction fallback:** When a harness does not enforce `tools:`
+  frontmatter (`Read, Grep, Glob, Bash` or `Edit` without `Write`), the role
+  prompt's read-only / no-commit / clean-restore rules still govern; confirm
+  clean state and PR state rather than assuming tool-level blocking.
+- **Background commands, liveness, and worktree cleanup:** Map `Bash`
+  `run_in_background: true` to the harness's background command mode,
+  `ListAgents` to the harness's active subagent/task list (falling back to
+  worktree/process/GitHub checks), and pass `--worktree-dir` / `--prefix` to
+  `prune_worktrees.py` when agent worktrees live outside
+  `.claude/worktrees/agent-*`.
+
 ---
 
 ## Implementer
@@ -55,6 +81,7 @@ BASE:          <base-branch>   # the run's integration branch, or a blocker's br
 [FENCE:    <region that is yours> / <region belonging to #m, running beside you>]
 [RESERVED: migration <NNNN> (<NNNN-1> is reserved for #m)]
 [BUILD:    CARGO_TARGET_DIR=<shared path> | delete target/ before exiting]
+[SCRATCH:  <path outside worktree, e.g. /tmp/orchestrate-logs>]   # optional; agents default to /tmp/orchestrate-<issue>-<what>.log
 ```
 
 Keep VERIFIED CONTEXT to the facts this lane actually builds on. A digest of
@@ -95,6 +122,7 @@ PR:     #<pr>
 BRANCH: <branch>
 ROUND:  <k>   # the review round whose findings it fixes
 [CATCH UP: <base-branch>]   # the base moved under this lane: merge it in before fixing
+[SCRATCH:  <path outside worktree, e.g. /tmp/orchestrate-logs>]   # optional; defaults to /tmp/orchestrate-<issue>-<what>.log
 
 --- ISSUE BODY ---
 <full issue body, verbatim>
@@ -112,6 +140,7 @@ down; `design` and any lane past round 1 stay at full strength.
 ```
 REPO:  <owner/repo> — local path <path>
 ISSUE: #<n> — <title>
+[BASE:     <base-branch>]   # optional; check origin/<BASE> when local HEAD lags the integration branch
 
 --- ISSUE BODY ---
 <full issue body, verbatim>
@@ -143,6 +172,7 @@ PR:     #<pr>
 BRANCH: <branch>
 BASE:   <base-branch>
 [RENUMBER: migrations/0021_x.sql -> 0022 (0021 was taken by #m)]
+[SCRATCH:  <path outside worktree, e.g. /tmp/orchestrate-logs>]   # optional; defaults to /tmp/orchestrate-<issue>-<what>.log
 ```
 
 ## Verifier

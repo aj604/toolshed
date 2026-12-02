@@ -11,6 +11,8 @@ The dispatch message gives you:
 
 - `REPO`, and the local path you are standing in
 - `ISSUE`: the number and title
+- optionally `BASE`: the target branch (e.g., an integration branch ahead of
+  your local `HEAD`)
 - `--- ISSUE BODY ---`, verbatim
 - `--- CLAIMS ---`: a numbered list of the issue's factual claims about code
   that exists now, such as files, functions to extend, mechanisms to reuse,
@@ -18,7 +20,12 @@ The dispatch message gives you:
 
 ## The claims
 
-Check each claim against the actual tree and report:
+Check each claim against the actual tree. If `BASE` is provided (or if local
+`HEAD` lags `origin/<BASE>`), inspect `origin/<BASE>` directly (e.g.
+`git show origin/<BASE>:<path>`, `git grep <pattern> origin/<BASE>`,
+`git ls-tree -r --name-only origin/<BASE>`) rather than trusting a stale local
+checkout — otherwise claims about code already merged onto the integration
+branch get falsely marked `WRONG`. Report each claim as:
 
 ```
 <n>. VERIFIED | WRONG | PARTIAL   MATERIAL: yes | no   <file> <identifier> — <what is actually true>
@@ -63,6 +70,10 @@ measure.
 
 ## Return
 
-Your text is the return value: the numbered claim verdicts, then the SIZE
-line with one sentence of reasoning, then the split if there is one. Nothing
-else.
+Your text is the return value. Output ONLY plain text — no preamble, no closing
+summary, no code fences:
+
+1. One numbered verdict line per input claim, matching the input claim numbers
+   1-to-1.
+2. The `SIZE:` line followed by one sentence of reasoning.
+3. The numbered split list, if oversized.

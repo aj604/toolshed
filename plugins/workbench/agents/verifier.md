@@ -29,21 +29,48 @@ git checkout --detach origin/<BRANCH>
 2. **Read the findings and the fixer's account.** Fetch the latest
    `## SPEC REVIEW` and `## FIX` comments with
    `gh pr view <PR> --repo <REPO> --comments`.
-3. **Re-run each mutation.** For each BLOCKING test-gap finding, make the
-   mutation it describes in the production code, run the relevant tests, and
-   confirm they go red. Then restore the code.
-4. **Run the whole suite** on the unmutated tree, and confirm it passes. A suite that fits in 10 minutes runs in the foreground with `timeout: 600000`; a longer one runs once with Bash `run_in_background: true`, and you end your turn until the harness wakes you. No wait loop or Monitor on it: past reviewers' loops were killed at the 30-minute limit, and every event wakes the orchestrator too.
+3. **Re-run each mutation.** For each BLOCKING test-gap finding, actually edit
+   the production code to apply the mutation it describes, run the targeted
+   tests, and observe them go red (non-zero exit and failing test name). Never
+   conclude a test *would* fail by reading it — mental or inferred mutations do
+   not count. Restore each edit with `git checkout -- .` and confirm
+   `git status --short` is clean before running the next mutation and before
+   running the whole suite.
+4. **Run the whole suite** on the unmutated tree, and confirm it passes. Verify
+   `git status --short` is clean (no leftover mutation edits, untracked files,
+   or caches) both before the suite and before exiting. A suite that fits in 10
+   minutes runs in the foreground with `timeout: 600000`; a longer one runs
+   once with Bash `run_in_background: true` (or your harness's background
+   command mode), and you end your turn until the harness wakes you. No wait
+   loop or Monitor on it: past reviewers' loops were killed at the 30-minute
+   limit, and every event wakes the orchestrator too.
 
 ## Report
 
-Post a comment on the PR. Its first line is:
+Post a comment on the PR on stdin — never write a `.md` body file in the
+worktree, where it is left behind as an untracked file. Quote the heredoc
+delimiter so backticks and `$` stay literal:
+
+```bash
+gh pr comment <PR> --repo <REPO> --body-file - <<'REVIEW_EOF'
+## SPEC REVIEW — round <ROUND+1> — VERDICT: ...
+...
+REVIEW_EOF
+```
+
+Its first line is:
 
 ```
 ## SPEC REVIEW — round <ROUND+1> — VERDICT: PASS | CHANGES_REQUIRED
 ```
 
 Below it, write one line per finding naming the mutation and the test that
-caught it, or "survived" if none did. Then return only:
+caught it, or "survived" if none did.
+
+## Return
+
+Output ONLY these exact three plain-text lines — no preamble, no closing
+summary, no markdown bold, no code fences:
 
 ```
 VERDICT: PASS | CHANGES_REQUIRED

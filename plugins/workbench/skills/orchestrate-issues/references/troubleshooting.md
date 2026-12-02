@@ -42,12 +42,14 @@ over red" has nothing to say about this, so here is what it means in practice:
 
 ## When things go wrong
 
-- **An agent dies or returns nothing.** Its `Agent` result is null. Don't read
-  its transcript to find out why — for a local agent that `.output` file is a
-  symlink to the full JSONL conversation and will flood your context. Check
-  whether a branch or draft PR survived, then dispatch a fresh agent from that
-  point. If an agent ran out of context rather than erroring, the fix is a
-  smaller job, not a bigger model: split what you asked it for.
+- **An agent dies or returns nothing.** Its subagent result (`Agent` result in
+  Claude Code, or your harness's task result) is null. Don't read its raw
+  transcript to find out why — for a local agent that `.output` file or
+  conversation log is often a symlink to the full JSONL conversation and will
+  flood your context. Check whether a branch or draft PR survived, then
+  dispatch a fresh agent from that point. If an agent ran out of context rather
+  than erroring, the fix is a smaller job, not a bigger model: split what you
+  asked it for.
 - **A fixer can't check out the branch.** `fatal: '<branch>' is already used by
   worktree at ...` means the implementer's worktree still holds it and the
   fixer skipped its own `git checkout -B <local> origin/<branch>` step.
@@ -57,8 +59,9 @@ over red" has nothing to say about this, so here is what it means in practice:
   like work. Past runs reported agents as "still going" for 8 and 18 hours
   after they had died, one of them 44 seconds after dispatch. Look, in this
   order:
-  1. *The harness's agent list.* In Claude Code, `ListAgents` shows every
-     agent you spawned as `running`, `completed` or `killed`. An agent that is
+  1. *The harness's active agent list.* In Claude Code, `ListAgents` shows
+     every agent you spawned as `running`, `completed` or `killed` (in other
+     harnesses, use the equivalent subagent/task list tool). An agent that is
      missing or not `running`, with no hand-back, is dead.
   2. *Its worktree*, when the list can't say. `git worktree list` maps the
      lane's branch to a path; then
@@ -95,11 +98,14 @@ over red" has nothing to say about this, so here is what it means in practice:
 - **You get compacted mid-run, or the session restarts.** Re-read SKILL.md and
   `lane-cards.md` first: a summary keeps what happened and loses the rules,
   and past runs that skipped this started dispatching unnamed foreground
-  agents with no worktree and writing fixes themselves. The plugin's
-  `SessionStart` hook prints a reminder when this happens. After a restart or
-  resume, every agent and watch you started earlier is gone, whatever your
-  summary says: check each in-flight lane as in *A lane goes quiet*.
-  GitHub is your state, not your memory.
+  agents with no worktree and writing fixes themselves. In Claude Code, the
+  plugin's `SessionStart` hook prints a reminder when this happens (in
+  harnesses without `SessionStart` hooks, treat any summarized history as the
+  same trigger — and re-anchor on the Hard Invariants and `lane-cards.md` after
+  every ~5 merges even without compaction). After a restart or resume, every
+  agent and watch you started earlier is gone, whatever your summary says:
+  check each in-flight lane as in *A lane goes quiet*. GitHub is your state,
+  not your memory.
   Re-query the frontier: assignees mark claims, draft PRs mark work in progress,
   merged PRs mark done. The PR comments carry every review round, so you can
   recover which lanes had failed review and how many rounds they had spent.

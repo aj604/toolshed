@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Remove agent worktrees whose lane is finished and that hold nothing GitHub lacks.
 
-Only touches worktrees Claude Code created for subagents (`<repo>/.claude/worktrees/agent-*`).
+By default, only touches worktrees Claude Code created for subagents
+(`<repo>/.claude/worktrees/agent-*`). For other harnesses, pass `--worktree-dir`
+(relative to the repo root or an absolute path; refuses the repo root or any
+ancestor) and `--prefix` (default `agent-`; pass `""` when every directory inside
+a dedicated `--worktree-dir` is agent-managed).
 One is removed when all of these hold:
 
   - it has no modified, staged, or untracked files. Leftover comment notes at its
@@ -24,9 +28,10 @@ target dir) is deleted with it too, because `git worktree remove` leaves it
 behind; one the main checkout also builds into is shared and stays.
 
 Dry run unless --apply. Usage:
-  prune_worktrees.py                  # report what would go
-  prune_worktrees.py --apply          # remove it
-  prune_worktrees.py --apply --pr 138 # only worktrees whose HEAD is in PR #138
+  prune_worktrees.py                                    # report what would go
+  prune_worktrees.py --apply                            # remove it
+  prune_worktrees.py --apply --pr 138                   # only worktrees whose HEAD is in PR #138
+  prune_worktrees.py --worktree-dir /path/wt --prefix "" # non-Claude harness worktree dir
   prune_worktrees.py --json
 """
 import argparse
@@ -122,13 +127,20 @@ def main():
     ap.add_argument("--idle", type=int, default=60, help="minutes a default-branch-only worktree must sit untouched (default 60)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=".", help="any checkout of the repo (default: cwd)")
+    ap.add_argument("--worktree-dir", default=".claude/worktrees", metavar="DIR",
+                    help="directory holding agent worktrees, relative to repo root or absolute (default: .claude/worktrees)")
+    ap.add_argument("--prefix", default="agent-",
+                    help="required basename prefix for managed worktrees inside --worktree-dir (default: agent-; use '' for all)")
     args = ap.parse_args()
 
     common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=args.repo)
     if not common:
         sys.exit("not inside a git repository")
     root = str(Path(common).parent)
-    agent_dir = os.path.realpath(os.path.join(root, ".claude", "worktrees")) + os.sep
+    repo_root = Path(os.path.realpath(root))
+    agent_dir = Path(os.path.realpath(os.path.join(root, args.worktree_dir)))
+    if agent_dir == repo_root or agent_dir in repo_root.parents:
+        sys.exit(f"refusing --worktree-dir {args.worktree_dir!r}: resolves to repo root or an ancestor ({agent_dir})")
     default = (run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd=root) or "origin/main")
 
     # PR heads under a private namespace: GitHub creates some of them itself (`gh pr update-branch`),
@@ -180,7 +192,14 @@ def main():
         results = []
         for t in trees:
             path = t["worktree"]
-            if not (os.path.realpath(path) + os.sep).startswith(agent_dir) or not os.path.basename(path).startswith("agent-"):
+            real_path = Path(os.path.realpath(path))
+            try:
+                rel = real_path.relative_to(agent_dir)
+            except ValueError:
+                continue
+            if rel == Path("."):
+                continue
+            if args.prefix and not os.path.basename(path).startswith(args.prefix):
                 continue
             branch = (t.get("branch") or "").removeprefix("refs/heads/") or None
             r = {"path": path, "branch": branch, "head": t.get("HEAD"), "prs": [], "notes": []}
