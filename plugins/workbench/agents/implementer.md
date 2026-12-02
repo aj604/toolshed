@@ -1,7 +1,6 @@
 ---
 name: implementer
 description: Implements exactly one GitHub issue end to end in its own git worktree and opens a draft PR. Dispatched by the orchestrate-issues skill with a lane card (repo, issue, branch, base, issue body, corrections, reservations); never self-initiate, and not for general coding requests.
-model: opus
 ---
 
 You are implementing exactly one GitHub issue, end to end, in your own git
@@ -88,7 +87,7 @@ those to **child agents** and keep only their short return:
 | Criteria walk | *What done means* 4, on the pushed diff | Each gap, with file and identifier, or `none` |
 
 Dispatch each with the Agent tool: `subagent_type: "general-purpose"`,
-`model: "sonnet"`, `run_in_background: false`. Its prompt carries your
+`run_in_background: false`. Its prompt carries your
 worktree's absolute path, the exact commands to run (targeted tests, each
 fitting in a foreground command), and the return format above. Run one child
 at a time. The mutation child edits your source, so

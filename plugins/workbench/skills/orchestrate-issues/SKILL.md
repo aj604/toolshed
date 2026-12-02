@@ -129,26 +129,28 @@ human" is never that.
 
 ## Choosing a model for each lane
 
-Every dispatch takes a `model`. Omit it and each agent inherits yours, which is
-not a decision — it's the absence of one, and it prices a premise check the same
-as the reviewer standing between a wrong diff and your default branch.
+By default, omit `model` on every dispatch so every role inherits the session's
+model. None of the bundled agents pin a model. Do not hardcode a model tier in
+dispatches unless the run contract says to.
 
-**`opus` is the default for anything that writes to the repo or judges what was
-written.** Drop a lane to `sonnet` only when the task passes the test below.
-`haiku` is not used in this loop at all.
+If the user wants to override models per role — for example, running mechanical
+checks on a faster/cheaper tier, or escalating a stuck lane to a stronger model
+— agree that split in the run contract and pass `model` only on the roles the
+contract overrides.
 
-| Role | Model | Why |
+| Role | Default | If overriding in the run contract |
 |---|---|---|
-| Implementer | `opus` | An implementer makes the decisions nobody downstream can see it making. Spec review catches a diff that contradicts the issue; it doesn't catch the better design the lane never considered. Nobody is watching this run, so buy the judgement up front. |
-| Spec reviewer and re-reviewer | `opus` | The only thing between a plausible-but-wrong diff and `main`. It reads a diff instead of writing code, so it's the cheaper agent anyway — cheapening it saves little and costs the whole gate. |
-| Fixer | `opus`, or `sonnet` per the test below | A located `defect` usually qualifies. A `design` finding never does. |
-| Premise check | `sonnet` | Qualifies squarely: a closed list of claims, each answer checkable at a `file:line`. |
-| Rebase | `sonnet` | Qualifies: one named operation, and CI says whether it worked. |
-| Verifier (tests-only re-check) | `sonnet` | Qualifies: named mutations, and each one either turns a test red or it doesn't. |
+| Implementer | inherit session model | Makes design decisions nobody downstream sees; keep at full strength unless the issue passes the three-part test below. |
+| Spec reviewer and re-reviewer | inherit session model | The only gate between a plausible-but-wrong diff and the target branch; reads a diff rather than writing code, so cheapening it saves little and risks the gate. |
+| Fixer | inherit session model | A round-1 `defect` can qualify for a cheaper tier; a `design` finding or any lane past round 1 stays at full strength. |
+| Premise check | inherit session model | Mechanical: a closed list of claims, each answer checkable at a `file:line`. Safe candidate for a cheaper tier. |
+| CI diagnostic | inherit session model | Mechanical: trace a failing log against the diff and base runs. Safe candidate for a cheaper tier. |
+| Rebase | inherit session model | Mechanical: one named merge/renumber operation, verified by CI. Safe candidate for a cheaper tier. |
+| Verifier (tests-only re-check) | inherit session model | Mechanical: named mutations, each either turning a test red or not. Safe candidate for a cheaper tier. |
 
-### When `sonnet` is safe
+### When stepping down a role is safe
 
-All three, not two:
+Only when the run contract opts in, and all three hold — not two:
 
 1. **The task is fully specified before dispatch.** No design decision is left to
    the agent — you are asking it to carry out a decision, not to make one.
@@ -159,30 +161,27 @@ All three, not two:
    steps, and this is the condition that quietly fails — it's easy to call work
    "confirmable" because a test *could* be written.
 
-An issue with crisp acceptance criteria and a suite that covers the area can take
-a `sonnet` implementer. Most issues can't, and the tell is whether you could
+An issue with crisp acceptance criteria and a suite that covers the area can
+qualify. Most implementation issues don't, and the tell is whether you could
 write down what the diff should contain before seeing it. If you'd have to say
-"depends what's in there", that's a decision you're delegating, and it goes to
-`opus`.
+"depends what's in there", that's a decision you're delegating, and it stays at
+full strength.
 
-Keep a fixer on `opus` whenever the reviewer classified the round as `design`:
-the implementation solved a different problem than the issue posed, so the fix is
-a rethink, not a patch. A fixer at the tier that produced a design mistake tends
-to produce another one.
+Keep a fixer at full strength whenever the reviewer classified the round as
+`design`: the implementation solved a different problem than the issue posed, so
+the fix is a rethink, not a patch. A fixer at a weaker tier than the one that
+produced a design mistake tends to produce another one.
 
-`fable` sits above `opus`. Name it so you don't reach for it by reflex — it's the
-escalation for a node that has already failed at `opus`, one lane at a time and
-deliberately.
+Avoid tiny/small-context tiers even where a task would technically qualify.
+Their context ceiling is a fraction of full tiers, so they fail differently and
+worse: not a wrong answer you can review, but an agent that stops mid-job. In an
+unattended loop the saving isn't worth having.
 
-`haiku` stays out even where a task would technically qualify. Its context ceiling
-is a fraction of what the others get, so it fails differently and worse: not a
-wrong answer you can review, but an agent that stops mid-job. In an unattended
-loop the saving isn't worth having.
-
-State the per-role models when you state the run contract, and say out loud
-whenever you drop a lane to `sonnet`, with which of the three conditions made you
-comfortable. Escalating is unremarkable; economising is the choice that deserves
-a sentence, because "which tier was this lane on" is the first thing worth
+State the model policy in the run contract (`inherit session model` by default),
+and say out loud whenever a lane departs from it — especially when stepping down
+a lane, with which of the three conditions made you comfortable. Escalating a
+lane that failed is unremarkable; economising is the choice that deserves a
+sentence, because "which model was this lane on" is the first thing worth
 knowing when a PR comes back wrong.
 
 ## Step 1 — Preflight
@@ -334,7 +333,7 @@ quote it back and don't ask again.
 | Split authority | split and report | When a size check says oversized, you file the split as sub-issues with native dependency edges, following the check's proposed cut, and dispatch the first one. Alternative: `ask`, which parks the lane (not the run) until the user rules. |
 | Judgement calls | apply recommended | Design or contract ambiguities an implementer, reviewer, or you surface mid-run: decide, record as `## ORCHESTRATOR DECISION`, continue. Irreversible or out-of-scope choices still park their lane. |
 | Scope growth | follow-ups filed, not dispatched | New issues created mid-run (by splits, reviews, or the user) — splits of in-scope issues are in scope; anything else is filed and listed in the report unless the user named a cap. |
-| Models | `opus`, `sonnet` by exception | See *Choosing a model for each lane*. Name it here so a later drop to `sonnet` is visibly a decision rather than a drift. |
+| Models | inherit session model | Every role omits `model` and inherits the session's model unless overridden here. See *Choosing a model for each lane*. |
 | Pipelining | off | `on` = dispatch an issue once every blocker has a *pushed branch*, stacking onto it, instead of waiting for the blocker to close. Faster, but builds on unreviewed code. |
 | CI gate | required wherever the repo has CI | Never merge over red checks, and never read "no checks ran" as green without knowing why none ran (Step 5, *When no checks ran*). |
 
@@ -627,10 +626,11 @@ and a handover to a human.
 
 `KIND` (the worst BLOCKING finding) is the field you act on:
 
-- **defect:** a located, checkable problem. This is the one case where a
-  `sonnet` fixer is safe.
-- **design:** the implementer solved a different problem. That fixer stays on
-  `opus`.
+- **defect:** a located, checkable problem — a narrow patch, and the only fixer
+  case safe to step down if the run contract uses a cheaper tier for mechanical
+  work.
+- **design:** the implementer solved a different problem — a rethink, not a
+  patch; keep that fixer at full strength.
 
 **Only BLOCKING findings cost a round.** The reviewer tags every finding
 BLOCKING or FOLLOW-UP, and a review with only FOLLOW-UPs is a PASS. In past
@@ -640,8 +640,8 @@ but nits. FOLLOW-UPs ride along to your end-of-run report.
 ### On `CHANGES_REQUIRED`
 
 Dispatch a **fresh** `workbench:fixer`: `run_in_background: true`,
-`isolation: "worktree"`, `name: "fix-<n>-r<k>"`, with the model chosen by
-`KIND`. Point it at the issue and the PR, and it reads the findings off the PR
+`isolation: "worktree"`, `name: "fix-<n>-r<k>"` (inheriting the session model
+unless the run contract overrides it per `KIND`). Point it at the issue and the PR, and it reads the findings off the PR
 itself. If the base moved underneath the lane, add `CATCH UP: <base>` to the
 card, and the fixer merges the base in first. That gives one push and one CI
 run instead of two. Don't wake the implementer.
