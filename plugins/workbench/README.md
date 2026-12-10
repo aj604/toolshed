@@ -4,7 +4,7 @@
 
 **Put your coding agents to work.**
 
-Workbench bundles five skills for choosing useful work, coordinating agents,
+Workbench bundles six skills for choosing useful work, coordinating agents,
 opening pull requests, and catching up on what shipped.
 
 ## Install
@@ -91,6 +91,25 @@ you want agents to discover improvements inside bounded areas.
 
 [Skill instructions](skills/incremental-enhancement-lanes/SKILL.md)
 
+## See how much of an issue graph is left
+
+```text
+/workbench:issue-progress #42
+```
+
+Ask how much of an epic is done, what's blocking it, or what to start next.
+Issue progress reads the parent issue's whole sub-issue tree and its
+blocked-by links, then counts leaf issues as done, in flight (an open PR
+closes it), ready, or blocked. You get a page with one progress bar per
+feature, the critical path, and a ranked list of ready issues by how much
+each one unblocks. It also flags work that won't finish on its own: a parent
+blocker nobody has closed, or PRs whose `Closes #N` won't fire.
+
+During an `orchestrate-issues` run, it marks issues whose agents haven't
+opened a PR yet as in flight too.
+
+[Skill instructions](skills/issue-progress/SKILL.md)
+
 ## Turn finished work into a PR
 
 ```text
@@ -132,7 +151,7 @@ It reports work needing cleanup or rescue so you can decide what to do.
 
 ## Under the hood
 
-The skills are Markdown workflows with seven bundled agents and four Python
+The skills are Markdown workflows with seven bundled agents and six Python
 helpers. The helpers use the standard library; work happens through git, `gh`,
 and Claude Code's agent tools.
 
@@ -141,6 +160,7 @@ and Claude Code's agent tools.
 | `orchestrate-issues/scripts/frontier.py` | Reads issue dependencies and classifies ready, in-flight, blocked, and completed work |
 | `orchestrate-issues/scripts/prune_worktrees.py` | Removes subagent worktrees whose lanes merged or closed, once they hold nothing GitHub lacks, with any Cargo build directory each kept outside itself |
 | `incremental-enhancement-lanes/scripts/lanes.py` | Reconstructs branches, PRs, and stack bases for resume and verification |
+| `issue-progress/scripts/issue_progress.py` | Fetches an issue graph and computes progress, the critical path, and what each open issue unblocks |
 | `pm-status/scripts/gather.py` | Collects git, GitHub, and local-session facts and compares issue frontiers between runs |
 | `pm-status/scripts/check_report.py` | Checks report structure and open-PR coverage before presenting it |
 | [`implementer`](agents/implementer.md) | Builds one issue and opens a draft PR |
