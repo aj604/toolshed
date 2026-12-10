@@ -9,7 +9,7 @@
 
 The palette is dark green (`#18211f`), warm cream (`#f5f0e6`), and coral
 (`#ff784f`). Keep the mark and colors aligned across the sources when editing.
-The card names the five skills and their outcomes; workflow demos should show
+The card names the six skills and their outcomes; workflow demos should show
 actual runs separately.
 
 ## Upload the GitHub social preview

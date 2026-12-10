@@ -1,14 +1,15 @@
 # AGENTS.md
 
-This repo builds **Workbench**, a Claude Code plugin with five skills for autonomous
-improvements, GitHub issue orchestration, parallel enhancement lanes, pull requests, and
-project status. `toolshed` is its marketplace name; preserve the install coordinates
+This repo builds **Workbench**, a Claude Code plugin with six skills for autonomous
+improvements, GitHub issue orchestration, parallel enhancement lanes, pull requests,
+issue-graph progress, and project status. `toolshed` is its marketplace name; preserve the install coordinates
 `aj604/toolshed` and `workbench@toolshed` when editing public copy.
 
 The plugin lives in `plugins/workbench/`. Its only executable code is
 `plugins/workbench/skills/orchestrate-issues/scripts/frontier.py`,
 `plugins/workbench/skills/orchestrate-issues/scripts/prune_worktrees.py`,
 `plugins/workbench/skills/incremental-enhancement-lanes/scripts/lanes.py`,
+`plugins/workbench/skills/issue-progress/scripts/issue_progress.py`,
 `plugins/workbench/skills/pm-status/scripts/gather.py` and
 `plugins/workbench/skills/pm-status/scripts/check_report.py` (`python3`, stdlib-only).
 `plugins/workbench/hooks/hooks.json` holds one `SessionStart` hook: a `printf` that, after a
@@ -29,6 +30,9 @@ compaction or resume, points an `orchestrate-issues` run back at its `SKILL.md`.
   `incremental-enhancement-lanes`, and `commit-to-pr` skills. `tests/scripts/workbench-helpers_test.py`
   exercises `lanes.py`, `gather.py`, `check_report.py` and `prune_worktrees.py` offline (`python3 tests/scripts/workbench-helpers_test.py`).
   Neither is published or run by CI.
+- `tests/baselines/issue-progress/` — `evals.json` for `issue-progress`. Like pm-status's, its
+  evals run against a private repo, so per-run reports stay out. `tests/scripts/issue-progress_test.py`
+  covers the script's analysis offline (`python3 tests/scripts/issue-progress_test.py`); not run by CI.
 - `tests/baselines/pm-status/` — `evals.json` for `pm-status` plus benchmark summaries. The evals
   run against private repos, so per-run reports stay out of this public repo.
 - `.github/workflows/` — `ci.yml` (version guard, script compile, `claude plugin validate .`),

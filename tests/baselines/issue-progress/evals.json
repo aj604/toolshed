@@ -1,0 +1,5 @@
+{"skill_name":"issue-progress","evals":[
+{"id":0,"name":"full-graph-2165","prompt":"How much of #2165 is done and how much is left? I want to see it.","expected_output":"HTML page plus a reply whose numbers match this run's JSON, naming the bottleneck, what to start next, and any warnings/landing/dropped issues.","files":[]},
+{"id":1,"name":"action-gate-1601-next","prompt":"what's blocking the action gate work (#1601) and what should we pick up next on it?","expected_output":"Report rooted at #1601: blockers, critical path head, ready issues ranked by what they unlock.","files":[]},
+{"id":2,"name":"modernize-1603-status","prompt":"quick status on #1603 (modernize experiments). anything odd in how that graph is set up?","expected_output":"Report rooted at #1603 that surfaces structural oddities (landing parents, dropped issues, closed parents with open kids, note/PR mismatches) from the JSON.","files":[]}
+]}

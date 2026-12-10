@@ -1,10 +1,10 @@
-![Workbench — five Claude Code skills for shipping with agents](assets/social-card.png)
+![Workbench — six Claude Code skills for shipping with agents](assets/social-card.png)
 
 # Workbench
 
 **Put your coding agents to work.**
 
-Five [Claude Code](https://code.claude.com/docs/en/plugins) skills for turning
+Six [Claude Code](https://code.claude.com/docs/en/plugins) skills for turning
 repo work into pull requests and keeping track of what shipped. Pick an
 improvement, work through an issue graph, explore several areas in parallel,
 or catch up after the agents finish.
@@ -37,6 +37,7 @@ It reports what landed, what's in flight, what needs you, and what to do next.
 | Implement a set of linked issues | [`orchestrate-issues`](plugins/workbench/skills/orchestrate-issues/SKILL.md) | Agents working on unblocked issues in isolated worktrees, with spec review and landing under an agreed run contract |
 | Improve several areas at once | [`incremental-enhancement-lanes`](plugins/workbench/skills/incremental-enhancement-lanes/SKILL.md) | A stack of reviewed PRs per area, left open for you to accept or drop |
 | Turn finished changes into a PR | [`commit-to-pr`](plugins/workbench/skills/commit-to-pr/SKILL.md) | A branch, commits, a push, and a new or updated PR |
+| See how much of an issue graph is left | [`issue-progress`](plugins/workbench/skills/issue-progress/SKILL.md) | A progress page per feature, the critical path, and the ready issues that unblock the most |
 | Catch up after agent work | [`pm-status`](plugins/workbench/skills/pm-status/SKILL.md) | A short report with blockers, work that hasn't shipped, and ranked next steps |
 
 ## Try it
