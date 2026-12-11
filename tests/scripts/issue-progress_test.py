@@ -90,6 +90,27 @@ class Dependencies(unittest.TestCase):
         self.assertEqual(r["critical_path"], [ref(4), ref(5), ref(3), ref(2)])
         self.assertIn("#3 → #5 → #4 → #3", summary(r, make_label(R)))
 
+    def test_cycle_explains_inherited_and_expanded_parent_links(self):
+        g = graph(i1=issue("root", kids=[2, 4]), i2=issue("feature", kids=[3], blocked=[4]),
+                  i3=issue("child"), i4=issue("gate", blocked=[2]))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["critical_path"], [ref(4), ref(3)])
+        self.assertEqual(r["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3. "
+            "o/r#3's ancestor o/r#2 is blocked by o/r#4. "
+            "o/r#4 is blocked by o/r#3's ancestor o/r#2."
+        ])
+        self.assertIn("#3's ancestor #2 is blocked by #4", summary(r, make_label(R)))
+
+    def test_direct_cycle_ignores_unrelated_inherited_blocker(self):
+        g = graph(i1=issue("root", kids=[2, 4, 5]), i2=issue("feature", kids=[3], blocked=[5]),
+                  i3=issue("child", blocked=[4]), i4=issue("gate", blocked=[3]), i5=issue("other"))
+        self.assertEqual(analyse(g, ref(1), {}, {})["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3."
+        ])
+
     def test_shared_blocker_is_not_a_cycle(self):
         g = graph(i1=issue("root", kids=[2, 3, 4, 5]), i2=issue("join", blocked=[3, 4]),
                   i3=issue("left", blocked=[5]), i4=issue("right", blocked=[5]), i5=issue("gate"))

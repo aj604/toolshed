@@ -210,6 +210,18 @@ def analyse(g, root, closers, notes, default_branch=None):
     # Longest serial chain. Back edges (cycles) are skipped and reported.
     memo, active, path = {}, {}, []
 
+    def cycle_details(loop):
+        # Recover the recorded links only for edges in the reported loop.
+        for x, y in zip(loop, loop[1:]):
+            sources = list(ancestry(x))
+            targets = set(ancestry(y)) - set(sources)
+            for a in sources:
+                for b in sorted(targets.intersection(g[a]["blockedBy"])):
+                    if a != x or b != y:
+                        source = x if a == x else f"{x}'s ancestor {a}"
+                        target = y if b == y else f"{y}'s ancestor {b}"
+                        yield f" {source} is blocked by {target}."
+
     def chain(n):
         if n in memo:
             return memo[n]
@@ -218,9 +230,9 @@ def analyse(g, root, closers, notes, default_branch=None):
         best = []
         for d in sorted(waits[n]):
             if d in active:
-                loop = " → ".join(path[active[d]:] + [d])
-                warnings.append(f"blocked-by cycle (each waits for the next): {loop}. "
-                                f"Critical path skips {n} waiting on {d}.")
+                loop = path[active[d]:] + [d]
+                warnings.append(f"blocked-by cycle (each waits for the next): {' → '.join(loop)}. "
+                                f"Critical path skips {n} waiting on {d}." + "".join(cycle_details(loop)))
                 continue
             c = chain(d)
             if len(c) > len(best):
