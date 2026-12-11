@@ -6,7 +6,7 @@ Usage: check_report.py REPORT.md [--facts GATHER.json]
 Counting words by eye is unreliable. This counts them, plus sentences, pictures and
 lines, and prints one line per problem. Exit 0 means the draft is within every limit.
 With --facts (the gather.py JSON), it also checks that every open PR shows up with a CI
-state. Stdlib only.
+state or that the draft discloses unavailable PR data. Stdlib only.
 """
 import argparse
 import json
@@ -188,13 +188,21 @@ def check(text, facts=None):
     if len(r["lines"]) > LIMITS["lines"]:
         flag("length", f"{len(r['lines'])} lines; aim for 70 or fewer")
 
-    if facts:
+    if facts is not None:
+        open_prs = (facts.get("github") or {}).get("open")
+        if open_prs is None:
+            disclosure = re.compile(r"(?:\*\*In flight:\*\*\s*|[-*]\s+)?Open PR data unavailable\.?", re.I)
+            if not any(disclosure.fullmatch(line.strip()) for s in r["sections"]
+                       if s["label"] == "In flight" for _, line in s["lines"]):
+                flag("In flight", "PR lookup unavailable. Write 'Open PR data unavailable.' on its own line")
+            return problems
+
         coverage = {"In flight", "Needs you", "Cleanup"}
         lines = [line for s in r["sections"] if s["label"] in coverage for _, line in s["lines"]]
         for f in pictures:
             if f["section"] and f["section"]["label"] in coverage:
                 lines.extend(f["body"])
-        for pr in (facts.get("github") or {}).get("open") or []:
+        for pr in open_prs:
             tag = f"#{pr['number']}"
             hits = [line for line in lines if tag in REF.findall(line)]
             state = (pr.get("checks") or {}).get("state")

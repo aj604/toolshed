@@ -1,11 +1,50 @@
-"""Offline checks for pm-status issue recommendations."""
+"""Offline checks for pm-status issue recommendations and report coverage."""
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins/workbench/skills/pm-status/scripts"))
+import check_report
 import gather
+
+
+class ReportCoverageTest(unittest.TestCase):
+    draft = """## shop since yesterday
+
+Main is green.
+
+**Landed on main** nothing today.
+**In flight:** nothing, since there are no open PRs.
+**Needs you** nothing urgent.
+**Next up**
+1. **Test `main`:** verify the release build.
+2. **Update `README.md`:** document the installation steps.
+"""
+
+    def test_unavailable_list_requires_disclosure_in_flight(self):
+        disclosed = self.draft.replace("nothing, since there are no open PRs.", "Open PR data unavailable.")
+        for facts in ({}, {"github": {"unavailable": True}}, {"github": {"open": None}}):
+            with self.subTest(facts=facts):
+                problems = check_report.check(self.draft, facts)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("Open PR data unavailable", problems[0])
+                self.assertEqual(check_report.check(disclosed, facts), [])
+
+    def test_disclosure_elsewhere_does_not_excuse_an_empty_claim(self):
+        draft = self.draft.replace("Main is green.", "Open PR data unavailable.")
+        problems = check_report.check(draft, {"github": {"open": None}})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("In flight", problems[0])
+
+    def test_disclosure_can_accompany_local_work(self):
+        draft = self.draft.replace("nothing, since there are no open PRs.",
+                                   "\n- Open PR data unavailable.\n- Local edits on `index`.")
+        self.assertEqual(check_report.check(draft, {"github": {"open": None}}), [])
+
+    def test_verified_empty_list_and_shape_only_need_no_disclosure(self):
+        self.assertEqual(check_report.check(self.draft, {"github": {"open": []}}), [])
+        self.assertEqual(check_report.check(self.draft), [])
 
 
 class ReadinessTest(unittest.TestCase):

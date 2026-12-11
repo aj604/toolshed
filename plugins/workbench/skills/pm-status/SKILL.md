@@ -261,6 +261,9 @@ The report, in order:
    - Sessions that reached a conclusion: bullets outside any fence, each
      linked as `[title](#<sessionId>)` when you have an id, with its outcome.
 4. **In flight:** one line per healthy item, or "nothing" with the reason.
+   If `github.open` is missing or null, write `Open PR data unavailable.`
+   on the label line or as its own bullet. Include any active local work
+   separately. Only an empty list confirms there are no open PRs.
    Every open PR shows up here, under Needs you, or on the Cleanup line, with
    its CI state (`CI passing`, `CI failing`, `CI pending`, or `CI none`) on the
    same line as its number, review state, and whether it's a draft.
