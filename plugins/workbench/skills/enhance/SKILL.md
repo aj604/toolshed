@@ -122,6 +122,26 @@ something. What does that commitment make possible that hasn't been claimed yet?
   one, and the safe alternative is a backlog item.
 - **The grand refactor.** Even when it's right, it isn't this.
 
+### Try to disprove the leading idea
+
+State the user's desired outcome without naming your proposed feature. Try
+to achieve it on the recorded base with the closest existing workflow,
+including combinations of options or calls. Reuse Phase 1 evidence when it
+answers the question. If running it is impractical, trace a concrete input
+through the code and label the result as a trace.
+
+- If the workflow already delivers the outcome, drop the duplicate and
+  check the next candidate. A missing shortcut alone proves little.
+- If it gets partway there, narrow the idea to the remaining cost or failure.
+  For example, a validator may reject a bad record yet leave the operator
+  searching the whole file to locate it.
+- If the evidence rules out your approach, look for a feasible one within
+  scope or move on. For example, recovering discarded data requires acting
+  before the step that loses it.
+
+Carry the existing workflow and the observed gap into `WHY`. Use that case
+for the implementer's before-and-after check.
+
 ### The tie-breaker
 
 Nobody approved this pick, so imagine the maintainer opening the PR cold:
