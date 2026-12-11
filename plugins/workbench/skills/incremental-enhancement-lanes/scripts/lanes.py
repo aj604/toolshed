@@ -104,19 +104,10 @@ def build(repo: str, only_lane: str | None, stack_base: str | None = None) -> di
     base_default = default_branch(repo)
     if stack_base is None:
         stack_base = base_default
-    prs_by_head: dict[str, dict] = {}
+    prs_by_head: dict[str, dict[int, dict]] = {}
     for pr in pull_requests(repo):
-        # Only branches pushed to this repo participate in the lane contract.
-        if pr["isCrossRepository"]:
-            continue
-        head = pr["headRefName"]
-        # A branch can carry more than one PR over its life; the open one wins,
-        # otherwise the most recently numbered.
-        prior = prs_by_head.get(head)
-        if prior is None or (pr["state"] == "OPEN", pr["number"]) > (
-            prior["state"] == "OPEN", prior["number"]
-        ):
-            prs_by_head[head] = pr
+        if not pr["isCrossRepository"]:
+            prs_by_head.setdefault(pr["headRefName"], {})[pr["number"]] = pr
 
     pushed = set(remote_branches(repo))
     branches = pushed | set(prs_by_head)
@@ -128,8 +119,13 @@ def build(repo: str, only_lane: str | None, stack_base: str | None = None) -> di
         slug = m.group("slug")
         if only_lane and slug != only_lane:
             continue
-        pr = prs_by_head.get(branch)
-        lanes.setdefault(slug, []).append({
+        history = prs_by_head.get(branch, {})
+        opened = [history[n] for n in sorted(history) if history[n]["state"] == "OPEN"]
+        # Only fall back to the newest historical PR when none are open.
+        pr = opened[0] if len(opened) == 1 else None
+        if history and not opened:
+            pr = history[max(history)]
+        row = {
             "round": int(m.group("round")),
             "branch": branch,
             "pushed": branch in pushed,
@@ -143,7 +139,11 @@ def build(repo: str, only_lane: str | None, stack_base: str | None = None) -> di
                 "merged": bool(pr["mergedAt"]),
                 "review": pr["reviewDecision"],
             },
-        })
+        }
+        if len(opened) > 1:
+            row["open_prs"] = [{"number": p["number"], "base": p["baseRefName"]}
+                               for p in opened]
+        lanes.setdefault(slug, []).append(row)
 
     problems: list[str] = []
     out: dict[str, Any] = {
@@ -167,6 +167,13 @@ def build(repo: str, only_lane: str | None, stack_base: str | None = None) -> di
                 expected = f"lane/{slug}/r{r['round'] - 1}"
             r["expected_base"] = expected
             pr = r["pr"]
+            if "open_prs" in r:
+                r["status"] = "multiple open PRs"
+                choices = ", ".join(f"#{p['number']} -> {p['base']}" for p in r["open_prs"])
+                problems.append(
+                    f"{slug} r{r['round']}: multiple open PRs from {r['branch']}: "
+                    f"{choices} — confirm the intended PR before advancing")
+                continue
             if pr is None:
                 r["status"] = "branch pushed, no PR"
                 problems.append(
@@ -241,7 +248,7 @@ def main() -> int:
         for r in lane["rounds"]:
             pr = r["pr"]
             if pr is None:
-                print(f"  r{r['round']}  {r['branch']}  — no PR")
+                print(f"  r{r['round']}  {r['branch']}  — {r['status']}")
                 continue
             flag = "" if pr["base"] == r["expected_base"] else \
                 f"  !! base={pr['base']} expected {r['expected_base']}"

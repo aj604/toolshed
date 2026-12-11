@@ -349,6 +349,11 @@ is not evidence.
   `next_base` describe the stack only. Resolve problems in that lane and confirm
   review and CI against the current tip before advancing. If review evidence is
   missing, resume Step 4 on the existing PR.
+- **Multiple open PRs share a round branch.** The helper lists their numbers
+  and bases in `open_prs` and leaves `pr` null. Pause that lane. Compare the
+  candidates’ diffs and bases with the charter and ledger. Confirm the intended
+  PR with the user if unclear. Resolve the ambiguity before dispatching another
+  round or retargeting a PR, then rerun the helper.
 - **A round's PR targets the wrong base.** Check its `expected_base` in
   `lanes.py --json` against the live stack. Retarget the open PR with
   `gh pr edit <pr> --repo OWNER/REPO --base <expected_base>` and verify
