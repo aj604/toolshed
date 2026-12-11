@@ -17,6 +17,14 @@ BUCKETS = ("Landed", "In flight", "Needs you", "Next up")
 LABEL = re.compile(r"^\*\*(Landed|Staged|Sessions|In flight|Needs you|Next up|Cleanup)\b")
 ITEM = re.compile(r"^(\d+)\.\s")
 REF = re.compile(r"#\d+(?!\d)")
+PR_NOUN = r"(?:PRs|pull requests)"
+EMPTY_FLIGHT = re.compile(
+    rf"\b(?:no|zero|0)\s+(?:open\s+)?{PR_NOUN}\b"
+    rf"|\b(?:open\s+)?{PR_NOUN}\s*[:=–—-]\s*(?:none|zero|0)\b"
+    r"|\bno open (?:PR|pull request)[.!]?$"
+    r"|\bnothing in flight\b"
+    r"|^(?:none|nothing)[.!]?$", re.I,
+)
 CI_STATES = {
     "passing": re.compile(r"\b(green|passing|passed|successful)\b", re.I),
     "failing": re.compile(r"\b(red|failing|failed|failure)\b", re.I),
@@ -29,6 +37,11 @@ nothing every each both either other more most some such these those would could
 
 LIMITS = {"verdict_words": 40, "verdict_sentences": 2, "needs_words": 40, "needs_sentences": 2,
           "next_items": (2, 6), "next_words": 25, "cleanup_words": 50, "pictures": 3, "lines": 70}
+
+
+def claims_empty_flight(line):
+    plain = re.sub(r"^(?:In flight:?\s*|[-*]\s+)", "", line.replace("**", ""))
+    return EMPTY_FLIGHT.search(plain)
 
 
 def words(text):
@@ -192,9 +205,12 @@ def check(text, facts=None):
         open_prs = (facts.get("github") or {}).get("open")
         if open_prs is None:
             disclosure = re.compile(r"(?:\*\*In flight:\*\*\s*|[-*]\s+)?Open PR data unavailable\.?", re.I)
-            if not any(disclosure.fullmatch(line.strip()) for s in r["sections"]
-                       if s["label"] == "In flight" for _, line in s["lines"]):
+            flight = [line.strip() for s in r["sections"] if s["label"] == "In flight"
+                      for _, line in s["lines"]]
+            if not any(disclosure.fullmatch(line) for line in flight):
                 flag("In flight", "PR lookup unavailable. Write 'Open PR data unavailable.' on its own line")
+            elif any(claims_empty_flight(line) for line in flight):
+                flag("In flight", "PR lookup unavailable. Remove the claim that there are no open PRs")
             return problems
 
         coverage = {"In flight", "Needs you", "Cleanup"}
