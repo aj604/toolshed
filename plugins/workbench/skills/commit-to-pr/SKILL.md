@@ -13,6 +13,14 @@ Arguments: `[commit-message]` (use verbatim as the subject), `[base-branch]` (de
 
 ## 1. Survey
 
+Run this read-only check first in the worktree being shipped:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/skills/commit-to-pr/scripts/preflight.sh"
+```
+
+On any nonzero exit, stop before changing branches, staging, committing, pushing or touching a PR. Report the error and use `git status` to explain any pending operation or conflicts. Leave recovery to the user, even if all conflicts are staged or only a push remains. Resume with a fresh survey once the operation is finished.
+
 ```bash
 git status --porcelain=v1 --branch
 git diff --stat; git diff --staged --stat
@@ -59,11 +67,19 @@ If a pre-commit hook rejects the commit, read why and fix it. If it rewrote file
 
 ## 5. Push
 
-Check the outgoing commits for unrelated work and suspected secrets, including changes later reverted. Stop if either would ship. Push missing commits with `git push -u <remote> <branch>`. If it's rejected as non-fast-forward or blocked by push protection, stop and report. Never force-push unless asked.
+Check the outgoing commits for unrelated work and suspected secrets, including changes later reverted. Stop if either would ship. Record the final branch, push remote and full intended commit ID (`git rev-parse --verify HEAD`) before deciding whether to push. Keep these values across steps. Push missing commits with `git push -u <remote> <branch>`. If it's rejected as non-fast-forward or blocked by push protection, stop and report. Never force-push unless asked.
 
 ## 6. Open or update the PR
 
-Repeat the open PR lookup for the final branch. If one matches, compare its title and body with the full branch diff. Use `gh pr edit <url>` only for stale details, preserving reviewer notes and manual edits. After an uncertain creation result, repeat the lookup before retrying.
+Repeat the open PR lookup for the final branch. Prepare any title and body first. Immediately before each create or edit, including retries, run this check with the values saved in step 5, even if you skipped pushing or the push succeeded:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/skills/commit-to-pr/scripts/verify-head.sh" "$remote" "$branch" "$commit"
+```
+
+On any nonzero exit, leave the PR untouched and report the reason. A tracking ref can be stale. If the branch moved, fetch and inspect the difference before starting a fresh survey. Never overwrite remote work to make the check pass. This check cannot lock the branch during the GitHub request.
+
+If an open PR matches, compare its title and body with the full branch diff. Use `gh pr edit <url>` only for stale details, preserving reviewer notes and manual edits. After an uncertain creation result, repeat the lookup before retrying.
 
 With no match, use `gh pr create --repo <owner/repo> --base <base> --head <branch>` (for a fork, use `<fork-owner>:<branch>`), with `--draft` if asked and no `--label` (it fails on labels the repo doesn't define). Title: the commit subject, or a summary line for several commits. Pass the body with `--body-file -` from a quoted heredoc (`<<'EOF'`) — an inline `--body` mangles backticks. If the repo's merged PRs have a house shape (`gh pr list --state merged --limit 5 --json body`), match it; otherwise:
 
