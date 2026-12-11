@@ -43,6 +43,17 @@ Main is green.
                         problems = check_report.check(draft, facts)
                         self.assertTrue(any("In flight" in problem for problem in problems))
 
+    def test_unavailable_pr_count_in_picture(self):
+        draft = self.draft.replace("nothing, since there are no open PRs.",
+                                   "Open PR data unavailable.\n```\nOpen PRs: 0\nLocal branches: 2\n```")
+        for facts in ({}, {"github": {"unavailable": True}}, {"github": {"open": None}}):
+            with self.subTest(facts=facts):
+                problems = check_report.check(draft, facts)
+                self.assertTrue(any("Remove the claim" in problem for problem in problems))
+                self.assertEqual(check_report.check(draft.replace("Open PRs: 0\n", ""), facts), [])
+        self.assertEqual(check_report.check(draft.replace("Open PR data unavailable.", ""),
+                                            {"github": {"open": []}}), [])
+
     def test_disclosure_elsewhere_does_not_excuse_an_empty_claim(self):
         draft = self.draft.replace("Main is green.", "Open PR data unavailable.")
         problems = check_report.check(draft, {"github": {"open": None}})

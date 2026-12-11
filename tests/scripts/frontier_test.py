@@ -48,7 +48,7 @@ class FrontierTests(unittest.TestCase):
             return dict(number=number, title=str(number), state="open", html_url="url",
                         issue_dependencies_summary=dict(total_blocked_by=0, blocked_by=0))
 
-        argv = ["frontier.py", "--repo", "o/r", "--issues", "42,7, 42 ", "--json"]
+        argv = ["frontier.py", "--repo", "o/r", "--issues", "042,7, 42 ,42,007", "--json"]
         with patch.object(sys, "argv", argv), patch.object(frontier, "gh", gh), \
              contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(frontier.main(), 0)

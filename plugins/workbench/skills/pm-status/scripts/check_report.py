@@ -209,7 +209,11 @@ def check(text, facts=None):
                       for _, line in s["lines"]]
             if not any(disclosure.fullmatch(line) for line in flight):
                 flag("In flight", "PR lookup unavailable. Write 'Open PR data unavailable.' on its own line")
-            elif any(claims_empty_flight(line) for line in flight):
+                return problems
+            flight.extend(line.strip() for f in pictures
+                          if f["section"] and f["section"]["label"] == "In flight"
+                          for line in f["body"])
+            if any(claims_empty_flight(line) for line in flight):
                 flag("In flight", "PR lookup unavailable. Remove the claim that there are no open PRs")
             return problems
 
