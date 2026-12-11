@@ -3,7 +3,7 @@
 Everything here assumes the branch convention the loop depends on:
 
 ```
-lane/<slug>/r<n>          base = lane/<slug>/r<n-1>,  or the default branch when n = 1
+lane/<slug>/r<n>          base = lane/<slug>/r<n-1>,  or the recorded stack base when n = 1
 ```
 
 The convention isn't cosmetic — `scripts/lanes.py` reconstructs the entire run
@@ -22,7 +22,7 @@ gh pr create --repo OWNER/REPO \
 ```
 
 The tell for a broken stack is a round-2 diff that contains round 1's changes.
-That means `--base` was the default branch. Fix it in place:
+If round 1 is still open and round 2 targets the stack base, fix it in place:
 
 ```bash
 gh pr edit <pr> --repo OWNER/REPO --base lane/cli-ergonomics/r1
@@ -47,9 +47,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/incremental-enhancement-lanes/scripts/lane
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/incremental-enhancement-lanes/scripts/lanes.py" --repo OWNER/REPO --json    # to branch on it
 ```
 
-## When the default branch moves under a stack
+For a named foundation, append `--lane cli-ergonomics --base release/next`
+to either helper command, substituting the charter's lane and branch.
+JSON reports the expected foundation as `stack_base` and the repository
+default separately as `default_branch`.
 
-A new default-branch commit alone requires no action. If conflicts or repository
+## When the stack base moves
+
+A new commit on the stack base alone requires no action. If conflicts or repository
 rules require a rebase, pause that lane and send the entire restack to one
 implementer in a clean, isolated worktree. Record every original remote tip
 before rewriting any of them. Each child needs its **old** parent as the cutoff
@@ -60,14 +65,14 @@ For a two-round lane, after substituting the slug and repo:
 ```bash
 set -e
 git fetch origin
-DEFAULT_BRANCH=$(gh repo view OWNER/REPO --json defaultBranchRef -q .defaultBranchRef.name)
+: "${STACK_BASE:?Set STACK_BASE to the branch recorded in the charter}"
 r1=lane/cli-ergonomics/r1
 r2=lane/cli-ergonomics/r2
 old1=$(git rev-parse "origin/$r1")
 old2=$(git rev-parse "origin/$r2")
 git merge-base --is-ancestor "$old1" "$old2"
 git switch --detach "$old1"
-git rebase "origin/$DEFAULT_BRANCH"
+git rebase "origin/$STACK_BASE"
 new1=$(git rev-parse HEAD)
 git switch --detach "$old2"
 git rebase --onto "$new1" "$old1"
@@ -126,7 +131,7 @@ deletion at each step lets GitHub retarget the rest as it goes:
 
 ```bash
 gh pr merge <r1-pr> --repo OWNER/REPO --squash --delete-branch
-# r2's PR now targets the default branch; check it, then repeat
+# r2's PR now targets the stack base; check it, then repeat
 ```
 
 Say that as a suggestion, and stop. Merging is the human's decision in this

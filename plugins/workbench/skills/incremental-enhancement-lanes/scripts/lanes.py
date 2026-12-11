@@ -10,6 +10,7 @@ Use it to resume after a compaction, and to check a claim before reporting it.
 Usage:
     lanes.py --repo OWNER/REPO
     lanes.py --repo OWNER/REPO --lane cli-ergonomics
+    lanes.py --repo OWNER/REPO --lane cli-ergonomics --base release/next
     lanes.py --repo OWNER/REPO --json          # machine-readable
 
 Exit codes:
@@ -99,21 +100,14 @@ def pull_requests(repo: str) -> list[dict]:
     return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
 
 
-def build(repo: str, only_lane: str | None) -> dict:
+def build(repo: str, only_lane: str | None, stack_base: str | None = None) -> dict:
     base_default = default_branch(repo)
-    prs_by_head: dict[str, dict] = {}
+    if stack_base is None:
+        stack_base = base_default
+    prs_by_head: dict[str, dict[int, dict]] = {}
     for pr in pull_requests(repo):
-        # Only branches pushed to this repo participate in the lane contract.
-        if pr["isCrossRepository"]:
-            continue
-        head = pr["headRefName"]
-        # A branch can carry more than one PR over its life; the open one wins,
-        # otherwise the most recently numbered.
-        prior = prs_by_head.get(head)
-        if prior is None or (pr["state"] == "OPEN", pr["number"]) > (
-            prior["state"] == "OPEN", prior["number"]
-        ):
-            prs_by_head[head] = pr
+        if not pr["isCrossRepository"]:
+            prs_by_head.setdefault(pr["headRefName"], {})[pr["number"]] = pr
 
     pushed = set(remote_branches(repo))
     branches = pushed | set(prs_by_head)
@@ -125,8 +119,13 @@ def build(repo: str, only_lane: str | None) -> dict:
         slug = m.group("slug")
         if only_lane and slug != only_lane:
             continue
-        pr = prs_by_head.get(branch)
-        lanes.setdefault(slug, []).append({
+        history = prs_by_head.get(branch, {})
+        opened = [history[n] for n in sorted(history) if history[n]["state"] == "OPEN"]
+        # Only fall back to the newest historical PR when none are open.
+        pr = opened[0] if len(opened) == 1 else None
+        if history and not opened:
+            pr = history[max(history)]
+        row = {
             "round": int(m.group("round")),
             "branch": branch,
             "pushed": branch in pushed,
@@ -140,10 +139,16 @@ def build(repo: str, only_lane: str | None) -> dict:
                 "merged": bool(pr["mergedAt"]),
                 "review": pr["reviewDecision"],
             },
-        })
+        }
+        if len(opened) > 1:
+            row["open_prs"] = [{"number": p["number"], "base": p["baseRefName"]}
+                               for p in opened]
+        lanes.setdefault(slug, []).append(row)
 
     problems: list[str] = []
-    out: dict[str, Any] = {"repo": repo, "default_branch": base_default, "lanes": {}}
+    out: dict[str, Any] = {
+        "repo": repo, "default_branch": base_default, "stack_base": stack_base, "lanes": {},
+    }
 
     for slug, rounds in sorted(lanes.items()):
         rounds.sort(key=lambda r: r["round"])
@@ -153,7 +158,7 @@ def build(repo: str, only_lane: str | None) -> dict:
             below = by_round.get(r["round"] - 1)
             below_merged = bool(below and below["pr"] and below["pr"]["merged"])
             if r["round"] == 1:
-                expected = base_default
+                expected = stack_base
             elif below_merged:
                 # Merging and deleting the round below retargets this PR onto
                 # that round's own base (references/stacking.md).
@@ -162,6 +167,13 @@ def build(repo: str, only_lane: str | None) -> dict:
                 expected = f"lane/{slug}/r{r['round'] - 1}"
             r["expected_base"] = expected
             pr = r["pr"]
+            if "open_prs" in r:
+                r["status"] = "multiple open PRs"
+                choices = ", ".join(f"#{p['number']} -> {p['base']}" for p in r["open_prs"])
+                problems.append(
+                    f"{slug} r{r['round']}: multiple open PRs from {r['branch']}: "
+                    f"{choices} — confirm the intended PR before advancing")
+                continue
             if pr is None:
                 r["status"] = "branch pushed, no PR"
                 problems.append(
@@ -176,8 +188,7 @@ def build(repo: str, only_lane: str | None) -> dict:
             elif pr["base"] != expected:
                 problems.append(
                     f"{slug} r{r['round']}: PR #{pr['number']} is based on "
-                    f"{pr['base']}, expected {expected} — the stack is broken and "
-                    f"this diff contains earlier rounds")
+                    f"{pr['base']}, expected {expected} — verify the base and diff")
             if pr["merged"]:
                 r["status"] = "merged"
             elif pr["state"] != "OPEN":
@@ -213,10 +224,14 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True, metavar="OWNER/REPO")
     ap.add_argument("--lane", help="restrict to one lane slug")
+    ap.add_argument("--base", metavar="BRANCH",
+                    help="expected round-1 base for selected lanes (default: repo default branch)")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     args = ap.parse_args()
 
-    result = build(args.repo, args.lane)
+    if args.base is not None and not args.base.strip():
+        ap.error("--base requires a branch name")
+    result = build(args.repo, args.lane, args.base)
 
     if args.json:
         print(json.dumps(result, indent=2))
@@ -227,13 +242,13 @@ def main() -> int:
               "Nothing has been dispatched, or the branch convention wasn't followed.")
         return 0
 
-    print(f"{args.repo}  (default branch: {result['default_branch']})\n")
+    print(f"{args.repo}  (default branch: {result['default_branch']}, stack base: {result['stack_base']})\n")
     for slug, lane in result["lanes"].items():
         print(f"LANE {slug}  — depth {lane['depth']}")
         for r in lane["rounds"]:
             pr = r["pr"]
             if pr is None:
-                print(f"  r{r['round']}  {r['branch']}  — no PR")
+                print(f"  r{r['round']}  {r['branch']}  — {r['status']}")
                 continue
             flag = "" if pr["base"] == r["expected_base"] else \
                 f"  !! base={pr['base']} expected {r['expected_base']}"
