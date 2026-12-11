@@ -122,6 +122,37 @@ something. What does that commitment make possible that hasn't been claimed yet?
   one, and the safe alternative is a backlog item.
 - **The grand refactor.** Even when it's right, it isn't this.
 
+### Try to disprove the leading idea
+
+State the user's desired outcome without naming your proposed feature. Try
+to achieve it on the recorded base with the closest existing workflow,
+including combinations of options or calls. Reuse Phase 1 evidence when it
+answers the question. If running it is impractical, trace a concrete input
+through the code and label the result as a trace.
+
+If the workflow succeeds but seems laborious, try two independent items
+together. Check for an existing batch option or reusable composition. What
+must the user still do by hand for each item, even after one-time setup?
+
+- If the workflow already delivers the outcome without avoidable manual
+  work, drop the duplicate and check the next candidate. A missing shortcut
+  alone proves little.
+- If manual work repeats, isolate the avoidable step. For example, a
+  validator that stops at the first error forces a rerun to discover the
+  next one. Reporting both errors together saves that rerun. The operator
+  still decides how to repair each record.
+- If it gets partway there, narrow the idea to the remaining cost or failure.
+  For example, a validator may reject a bad record yet leave the operator
+  searching the whole file to locate it.
+- If the evidence rules out your approach, look for a feasible one within
+  scope or move on. For example, recovering discarded data requires acting
+  before the step that loses it.
+
+Carry the existing workflow and the observed gap into `WHY`. Use that case
+for the implementer's before-and-after check. For an effort claim, put
+the repeated case in `DONE WHEN` and compare the number of user actions
+needed for the same result.
+
 ### The tie-breaker
 
 Nobody approved this pick, so imagine the maintainer opening the PR cold:
