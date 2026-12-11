@@ -79,6 +79,24 @@ class Dependencies(unittest.TestCase):
         again = analyse(g, ref(1), {}, {})
         self.assertEqual(r["critical_path"], again["critical_path"], "deterministic")
 
+    def test_cycle_shows_only_the_loop_and_skipped_dependency(self):
+        g = graph(i1=issue("root", kids=[2, 3, 4, 5]), i2=issue("outside", blocked=[3]),
+                  i3=issue("a", blocked=[5]), i5=issue("b", blocked=[4]), i4=issue("c", blocked=[3]))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#5 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3."
+        ])
+        self.assertEqual(r["critical_path"], [ref(4), ref(5), ref(3), ref(2)])
+        self.assertIn("#3 → #5 → #4 → #3", summary(r, make_label(R)))
+
+    def test_shared_blocker_is_not_a_cycle(self):
+        g = graph(i1=issue("root", kids=[2, 3, 4, 5]), i2=issue("join", blocked=[3, 4]),
+                  i3=issue("left", blocked=[5]), i4=issue("right", blocked=[5]), i5=issue("gate"))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["warnings"], [])
+        self.assertEqual(r["critical_path"], [ref(5), ref(3), ref(2)])
+
     def test_external_blocker(self):
         g = graph(i1=issue("root", kids=[2]), i2=issue("x", blocked=["other/repo#7"]))
         r = analyse(g, ref(1), {}, {})

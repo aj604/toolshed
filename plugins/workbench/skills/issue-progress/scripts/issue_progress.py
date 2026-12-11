@@ -208,21 +208,25 @@ def analyse(g, root, closers, notes, default_branch=None):
         return seen
 
     # Longest serial chain. Back edges (cycles) are skipped and reported.
-    memo, colour, cycles = {}, {}, set()
+    memo, active, path = {}, {}, []
 
     def chain(n):
         if n in memo:
             return memo[n]
-        colour[n] = "grey"
+        active[n] = len(path)
+        path.append(n)
         best = []
         for d in sorted(waits[n]):
-            if colour.get(d) == "grey":
-                cycles.add(tuple(sorted((n, d))))
+            if d in active:
+                loop = " → ".join(path[active[d]:] + [d])
+                warnings.append(f"blocked-by cycle (each waits for the next): {loop}. "
+                                f"Critical path skips {n} waiting on {d}.")
                 continue
             c = chain(d)
             if len(c) > len(best):
                 best = c
-        colour[n] = "black"
+        path.pop()
+        del active[n]
         memo[n] = best + [n]
         return memo[n]
 
@@ -232,8 +236,6 @@ def analyse(g, root, closers, notes, default_branch=None):
         c = chain(n)
         if len(c) > len(critical):
             critical = c
-    for a, b in sorted(cycles):
-        warnings.append(f"blocked-by cycle between {a} and {b}; critical path ignores that edge")
 
     # What leaf counts hide.
     landing = sorted(n for n, v in g.items() if v["kids"] and v["state"] == "open"
