@@ -65,6 +65,22 @@ class VerifyHead(unittest.TestCase):
         self.git("-C", "local", "remote", "set-url", "--add", "--push", "origin", "../second")
         self.check("expected one push URL")
 
+    def test_relative_push_path_shadowed_by_remote(self):
+        self.git("init", "--bare", "local/destination")
+        self.git("-C", "local", "remote", "set-url", "--push", "origin", "destination")
+        self.git("-C", "local", "remote", "add", "destination", "../remote repo")
+        ref = "refs/heads/" + self.branch
+        # A direct lookup sees the mirror, while push would create the branch.
+        self.assertEqual(self.git("-C", "local", "ls-remote", "--refs", "destination", ref),
+                         f"{self.commit}\t{ref}")
+        self.assertIn("[new branch]", self.git("-C", "local", "push", "--porcelain",
+                                              "--dry-run", "origin", self.branch))
+        self.check("ambiguous push destination")
+        self.git("-C", "local", "remote", "remove", "destination")
+        self.check("source branch is missing")
+        self.git("-C", "local", "push", "origin", self.branch)
+        self.check()
+
     def test_unreachable_destination(self):
         self.git("-C", "local", "remote", "set-url", "--push", "origin", "../missing")
         self.check("could not query")

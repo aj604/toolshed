@@ -16,6 +16,10 @@ case "$url" in
 '*) stop "expected one push URL." ;;
 esac
 
+# ls-remote can reinterpret a relative push path as a configured remote.
+resolved=$(git ls-remote --get-url -- "$url") || stop "could not resolve the push destination."
+[ "$resolved" = "$url" ] || stop "ambiguous push destination."
+
 # ls-remote patterns also match ref suffixes. Require the entire record.
 live=$(git ls-remote --refs --exit-code -- "$url" "$ref") || {
     case $? in
