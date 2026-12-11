@@ -82,11 +82,12 @@ Then read the gather file. Step 4 checks the report against it. It holds JSON wi
   `issues_opened`, `issues_open`. Open issues carry `open_blockers` (GitHub
   native dependencies), `has_open_pr` and `ready` (unblocked and nobody's on
   it). This is the frontier. A parent issue is never `ready`: it's tracked
-  through its children, or waits to be closed. `ready: null` with
-  `open_blockers: null` means
-  blockers weren't fetched (over 60 open issues), so call the frontier
-  unknown, not empty. If `github.dependency_api_available` is false, `ready`
-  only means "no open PR".
+  through its children, or waits to be closed. A failed open-PR query or a
+  result at the 100-PR limit leaves `has_open_pr: null` for unmatched issues.
+  Missing PR, blocker or child data leaves `ready: null` unless another fact
+  already rules out the issue. This includes skipped lookups above 60 open
+  issues. Say which evidence is missing and leave unknown issues out of
+  **Next up** recommendations for ready work.
 - Open issues also carry `sub_issues` (number, title, state, `state_reason`)
   and `children_all_closed`. `sub_issues: null` means the fetch failed, not
   that there are no children.
@@ -260,6 +261,9 @@ The report, in order:
    - Sessions that reached a conclusion: bullets outside any fence, each
      linked as `[title](#<sessionId>)` when you have an id, with its outcome.
 4. **In flight:** one line per healthy item, or "nothing" with the reason.
+   If `github.open` is missing or null, write `Open PR data unavailable.`
+   on the label line or as its own bullet. Include any active local work
+   separately. Only an empty list confirms there are no open PRs.
    Every open PR shows up here, under Needs you, or on the Cleanup line, with
    its CI state (`CI passing`, `CI failing`, `CI pending`, or `CI none`) on the
    same line as its number, review state, and whether it's a draft.
