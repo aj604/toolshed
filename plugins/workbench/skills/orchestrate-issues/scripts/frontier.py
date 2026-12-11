@@ -73,7 +73,7 @@ def collect_scope(repo: str, args: argparse.Namespace) -> list[dict]:
             ]
         ) or []
     else:
-        numbers = [n.strip() for n in args.issues.split(",") if n.strip()]
+        numbers = dict.fromkeys(n.strip() for n in args.issues.split(",") if n.strip())
         items = [gh(["api", f"repos/{repo}/issues/{n}"]) for n in numbers]
     return expand_splits(repo, [i for i in items if i and is_issue(i)])
 
@@ -219,9 +219,11 @@ def main() -> int:
         summary = issue.get("issue_dependencies_summary") or {}
         if summary:
             deps_supported = True
-        summary_open = summary.get("blocked_by", 0)
+        summary_open = summary.get("blocked_by")
 
-        blockers = blockers_of(args.repo, num) if summary.get("total_blocked_by") else []
+        # Missing metadata on a single issue must not silently clear its gates.
+        blockers = (blockers_of(args.repo, num)
+                    if summary.get("total_blocked_by") != 0 else [])
         edges[num] = [b["number"] for b in blockers]
 
         # The summary's open-blocker count lags the live edge states -- long
@@ -231,9 +233,9 @@ def main() -> int:
         live_open = [b for b in blockers if b["state"] == "open"]
         if blockers:
             open_blockers = len(live_open)
-            summary_stale = summary_open != open_blockers
+            summary_stale = summary_open is not None and summary_open != open_blockers
         else:
-            open_blockers = summary_open
+            open_blockers = summary_open or 0
             summary_stale = False
 
         declared = prose_blockers(issue.get("body"))
@@ -304,8 +306,8 @@ def main() -> int:
     if not deps_supported:
         warnings.append(
             "No issue_dependencies_summary on any issue -- native dependencies look "
-            "unavailable on this repo. The graph below treats every issue as unblocked, "
-            "which is almost certainly wrong. Stop and confirm before dispatching."
+            "unavailable on this repo. The graph uses live blocker lists only. "
+            "Stop and confirm before dispatching."
         )
     for cycle in cycles:
         warnings.append(
