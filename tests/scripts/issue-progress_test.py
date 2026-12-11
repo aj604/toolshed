@@ -136,6 +136,26 @@ class Hazards(unittest.TestCase):
         self.assertEqual(len(r["pr_hazards"]), 1)
         self.assertIn("3 PRs target feature/x", r["pr_hazards"][0])
 
+    def test_one_draft_closing_two_leaves_counts_once_per_hazard(self):
+        g = graph(i1=issue("root", kids=[2, 3]), i2=issue("a"), i3=issue("b"))
+        pr = {"number": 7, "draft": True, "base": "feature/x"}
+        r = analyse(g, ref(1), {ref(2): [pr], ref(3): [pr]}, {}, "main")
+        self.assertEqual(r["totals"]["flight"], 2)
+        self.assertEqual(len(r["pr_hazards"]), 2)
+        for hazard in r["pr_hazards"]:
+            self.assertEqual(hazard.count("#7"), 1)
+            self.assertNotIn("2 PRs", hazard)
+            self.assertIn(ref(2), hazard)
+            self.assertIn(ref(3), hazard)
+
+    def test_landing_pr_reports_draft_and_base_hazards(self):
+        g = graph(i1=issue("root", kids=[2]), i2=issue("done", "closed"))
+        pr = {"number": 9, "draft": True, "base": "feature/x"}
+        r = analyse(g, ref(1), {ref(1): [pr]}, {}, "main")
+        self.assertTrue(any("feature/x" in h for h in r["pr_hazards"]))
+        self.assertTrue(any("draft" in h for h in r["pr_hazards"]))
+        self.assertTrue(any("landing" in h for h in r["pr_hazards"]))
+
 
 class Parsing(unittest.TestCase):
     def test_closed_refs(self):

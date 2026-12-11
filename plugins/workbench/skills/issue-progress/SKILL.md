@@ -16,7 +16,7 @@ description: Progress report for a GitHub issue graph (a parent issue's sub-issu
    - which ready issues to start next, by `unlocks`
    - where the remaining work sits (feature work against hardening or follow-ups)
    - `Parent blocker:` lines: a parent issue still open and blocking others while everything under it is finished or in flight. Someone closes it, or the work it gates stays blocked.
-   - `PR:` lines when they change what happens next. A repo that lands through a feature branch, or keeps drafts until review, will show these every run; mention them once as a fact of the workflow, not as a problem.
+   - `PR:` lines when they change what happens next. One PR can cover several issues. Count it once and keep the issue count separate. Check the base and draft status of landing PRs before saying a parent will close. If feature branches or drafts are routine, mention the workflow once.
    - any warning, landing work, dropped issue or outside blocker, since each changes what "done" means
 
 **Counting.** Each figure counts leaf issues (sub-issues with no children). An issue that was split counts as its parts. Issues closed as not planned or duplicate are dropped: they count as neither done nor left. An open parent with nothing left below it is landing work, which leaf counts alone hide.

@@ -104,21 +104,10 @@ def expand_splits(repo: str, items: list[dict]) -> list[dict]:
 
 
 def blockers_of(repo: str, number: int) -> list[dict]:
-    """Native blocked-by edges for one issue. Empty list when the API 404s.
-
-    A 404 here means dependencies are unavailable on this repo (older GHES,
-    or the feature is off) rather than "no blockers" -- the caller distinguishes
-    the two via the summary counts, which are absent in that case.
-    """
-    proc = subprocess.run(
-        ["gh", "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by"],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        return []
-    out = proc.stdout.strip()
-    return json.loads(out) if out else []
+    """Read all blocker pages or fail the scan before reporting any ready work."""
+    return gh([
+        "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by", "--paginate"
+    ]) or []
 
 
 PROSE_BLOCKER = re.compile(r"blocked\s+by[:\s]+((?:[,\s]*#\d+)+)", re.IGNORECASE)

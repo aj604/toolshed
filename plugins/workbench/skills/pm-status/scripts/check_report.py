@@ -17,7 +17,12 @@ BUCKETS = ("Landed", "In flight", "Needs you", "Next up")
 LABEL = re.compile(r"^\*\*(Landed|Staged|Sessions|In flight|Needs you|Next up|Cleanup)\b")
 ITEM = re.compile(r"^(\d+)\.\s")
 REF = re.compile(r"#\d+(?!\d)")
-CI_WORDS = re.compile(r"\b(CI|checks?|green|red|passing|failing|failed|pending|no runs?)\b", re.I)
+CI_STATES = {
+    "passing": re.compile(r"\b(green|passing|passed|successful)\b", re.I),
+    "failing": re.compile(r"\b(red|failing|failed|failure)\b", re.I),
+    "pending": re.compile(r"\b(pending|queued|running|in progress)\b", re.I),
+    "none": re.compile(r"\b(none|no (CI( runs?)?|checks?|runs?))\b", re.I),
+}
 STOP = set("""that this with from have been were they them their there what when which while into onto
 than then also only just still since because about after before under over does done your it's isn't
 nothing every each both either other more most some such these those would could should will""".split())
@@ -184,13 +189,21 @@ def check(text, facts=None):
         flag("length", f"{len(r['lines'])} lines; aim for 70 or fewer")
 
     if facts:
+        coverage = {"In flight", "Needs you", "Cleanup"}
+        lines = [line for s in r["sections"] if s["label"] in coverage for _, line in s["lines"]]
+        for f in pictures:
+            if f["section"] and f["section"]["label"] in coverage:
+                lines.extend(f["body"])
         for pr in (facts.get("github") or {}).get("open") or []:
             tag = f"#{pr['number']}"
-            hits = [l for l in r["lines"] if re.search(re.escape(tag) + r"(?!\d)", l)]
+            hits = [line for line in lines if tag in REF.findall(line)]
+            state = (pr.get("checks") or {}).get("state")
+            patterns = [CI_STATES[state]] if state in CI_STATES else CI_STATES.values()
             if not hits:
                 flag(f"PR {tag}", "open PR missing; every open PR goes under In flight, Needs you, or Cleanup")
-            elif not any(CI_WORDS.search(l) for l in hits):
-                flag(f"PR {tag}", "open PR shown without its CI state (passing, failing, none), even on the Cleanup line")
+            elif not any(pattern.search(line) for line in hits for pattern in patterns):
+                expected = state or "passing, failing, pending, or none"
+                flag(f"PR {tag}", f"open PR shown without its CI state ({expected}) on the same line")
     return problems
 
 

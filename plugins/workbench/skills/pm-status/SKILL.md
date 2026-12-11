@@ -261,8 +261,8 @@ The report, in order:
      linked as `[title](#<sessionId>)` when you have an id, with its outcome.
 4. **In flight:** one line per healthy item, or "nothing" with the reason.
    Every open PR shows up here, under Needs you, or on the Cleanup line, with
-   its CI state (passing, failing, none), review state, and whether it's a
-   draft.
+   its CI state (`CI passing`, `CI failing`, `CI pending`, or `CI none`) on the
+   same line as its number, review state, and whether it's a draft.
 5. **Needs you:** one bullet per problem: a bold lead-in, then at most two
    sentences and 40 words after the lead-in on the consequence (what breaks,
    ships untested, or gets lost if it's left). Name the example that matters
@@ -405,7 +405,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/pm-status/scripts/check_report.py" <draft.
 The script counts what's hard to count by eye: verdict
 and bullet sentences and words, Next-up line length and shape, the Cleanup
 line, pictures, total lines, Next-up reasons that repeat their Needs-you
-bullet, and open PRs that are missing or have no CI state. Earlier drafts
+bullet, and open PRs missing from their buckets or missing the gathered
+CI state on their line. Check which state belongs to each PR yourself
+when several share a line. Earlier drafts
 kept landing a few words or one sentence over a limit, and each overrun is
 what turns a 30-second read into a 2-minute one.
 

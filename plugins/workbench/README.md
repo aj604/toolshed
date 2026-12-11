@@ -34,8 +34,9 @@ a PR. An optional area narrows the search:
 ```
 
 Use this when you want the agent's judgment about what comes next. With a
-remote configured, the result is a PR; in a local-only repo, it commits the
-work locally.
+remote configured, the default result is a PR. In a local-only repo, it commits
+the work locally. If verification fails, it leaves the edits in the worktree
+and reports what blocked the change.
 
 [Skill instructions](skills/enhance/SKILL.md)
 
@@ -118,7 +119,9 @@ opened a PR yet as in flight too.
 
 Turn uncommitted changes or unpushed commits into a new or updated PR. The
 skill reads the diff, follows the repo's commit conventions, stages the
-relevant files, creates a branch when needed, commits, and pushes.
+relevant files, creates a branch when needed, commits, and pushes. It can also
+open a PR for a branch you've already pushed. When updating a stacked PR, it
+preserves the existing base.
 
 Use `--draft` for a draft PR. This step packages the work; it does not run
 tests, builds, or code review. It carries forward validation evidence supplied

@@ -10,8 +10,8 @@ which is the wrong one exactly when it matters most.
 This is the graph. GitHub models it as first-class `blocked_by` / `blocking`
 edges, visible in the UI, and that's what `scripts/frontier.py` reads.
 
-**The summary on any issue** — the live gate. `blocked_by` counts only *open*
-blockers, so it drops to 0 the moment the last blocker closes:
+**The summary on any issue.** `blocked_by` counts open blockers and can lag
+after a state change. Check all pages of live edges when it looks stale.
 
 ```bash
 gh api repos/OWNER/REPO/issues/<n> --jq .issue_dependencies_summary
@@ -21,8 +21,8 @@ gh api repos/OWNER/REPO/issues/<n> --jq .issue_dependencies_summary
 **The edges themselves:**
 
 ```bash
-gh api repos/OWNER/REPO/issues/<n>/dependencies/blocked_by --jq '[.[]|{number,state,title}]'
-gh api repos/OWNER/REPO/issues/<n>/dependencies/blocking   --jq '[.[]|{number,state,title}]'
+gh api repos/OWNER/REPO/issues/<n>/dependencies/blocked_by --paginate --jq '[.[]|{number,state,title}]'
+gh api repos/OWNER/REPO/issues/<n>/dependencies/blocking   --paginate --jq '[.[]|{number,state,title}]'
 ```
 
 **Adding an edge** (this skill consumes the graph rather than authoring it — but

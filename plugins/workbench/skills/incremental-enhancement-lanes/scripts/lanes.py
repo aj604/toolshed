@@ -71,7 +71,7 @@ PRS_QUERY = """
 query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(first: 100, after: $endCursor, states: [OPEN, CLOSED, MERGED]) {
-      nodes { number title headRefName baseRefName isDraft state url mergedAt reviewDecision }
+      nodes { number title headRefName baseRefName isCrossRepository isDraft state url mergedAt reviewDecision }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -103,12 +103,16 @@ def build(repo: str, only_lane: str | None) -> dict:
     base_default = default_branch(repo)
     prs_by_head: dict[str, dict] = {}
     for pr in pull_requests(repo):
+        # Only branches pushed to this repo participate in the lane contract.
+        if pr["isCrossRepository"]:
+            continue
         head = pr["headRefName"]
         # A branch can carry more than one PR over its life; the open one wins,
         # otherwise the most recently numbered.
         prior = prs_by_head.get(head)
-        if prior is None or (pr["state"] == "OPEN" and prior["state"] != "OPEN") \
-                or (pr["state"] == prior["state"] and pr["number"] > prior["number"]):
+        if prior is None or (pr["state"] == "OPEN", pr["number"]) > (
+            prior["state"] == "OPEN", prior["number"]
+        ):
             prs_by_head[head] = pr
 
     pushed = set(remote_branches(repo))
@@ -167,8 +171,8 @@ def build(repo: str, only_lane: str | None) -> dict:
             if below_merged and pr["base"] == below["branch"]:
                 problems.append(
                     f"{slug} r{r['round']}: PR #{pr['number']} still targets "
-                    f"{below['branch']}, which merged — delete that branch so GitHub "
-                    f"retargets this PR onto {expected}")
+                    f"{below['branch']}, which merged — verify the diff and "
+                    f"retarget the child onto {expected}")
             elif pr["base"] != expected:
                 problems.append(
                     f"{slug} r{r['round']}: PR #{pr['number']} is based on "
@@ -236,7 +240,7 @@ def main() -> int:
             print(f"  r{r['round']}  #{pr['number']:<5} {r['status']:<17} "
                   f"<- {pr['base']}{flag}")
             print(f"        {pr['title']}")
-        print(f"  next: dispatch r{lane['next_round']} off {lane['next_base']}\n")
+        print(f"  after review, CI and stack checks: r{lane['next_round']} off {lane['next_base']}\n")
 
     if result["problems"]:
         print("PROBLEMS")

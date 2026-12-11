@@ -85,9 +85,9 @@ over red" has nothing to say about this, so here is what it means in practice:
 - **A node still reads blocked right after you closed its blocker.** GitHub's
   `issue_dependencies_summary` lags the live edge states — sometimes by long
   enough to stall a cycle. `frontier.py` cross-checks the summary against the
-  edges themselves and warns when they disagree; on that warning, trust the
-  edges and treat the node as ready. An orchestrator that trusts the summary
-  alone will sit waiting on blockers that are already closed.
+  edges themselves and warns when they disagree. Follow the resulting status.
+  A stale count can hide an open blocker too, and a newly unblocked issue
+  may already have an assignee, an open PR, or a human gate.
 - **A completion notification you've seen before.** Notifications can re-fire —
   a reaped child process, a killed background watch — and each replay injects a
   full agent result into your context as if it were news. Before acting on any

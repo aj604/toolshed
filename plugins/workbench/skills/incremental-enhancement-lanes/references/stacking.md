@@ -49,48 +49,52 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/incremental-enhancement-lanes/scripts/lane
 
 ## When the default branch moves under a stack
 
-Someone else merges to the default branch mid-run. Only the **bottom** of each stack needs
-rebasing; the rounds above it are based on their siblings, not on the default branch, so they
-follow automatically once r1 moves.
+A new default-branch commit alone requires no action. If conflicts or repository
+rules require a rebase, pause that lane and send the entire restack to one
+implementer in a clean, isolated worktree. Record every original remote tip
+before rewriting any of them. Each child needs its **old** parent as the cutoff
+and its **new** parent as the destination.
+
+For a two-round lane, after substituting the slug and repo:
 
 ```bash
+set -e
 git fetch origin
 DEFAULT_BRANCH=$(gh repo view OWNER/REPO --json defaultBranchRef -q .defaultBranchRef.name)
-git rebase "origin/$DEFAULT_BRANCH" lane/<slug>/r1
-git push --force-with-lease origin lane/<slug>/r1
+r1=lane/cli-ergonomics/r1
+r2=lane/cli-ergonomics/r2
+old1=$(git rev-parse "origin/$r1")
+old2=$(git rev-parse "origin/$r2")
+git merge-base --is-ancestor "$old1" "$old2"
+git switch --detach "$old1"
+git rebase "origin/$DEFAULT_BRANCH"
+new1=$(git rev-parse HEAD)
+git switch --detach "$old2"
+git rebase --onto "$new1" "$old1"
+new2=$(git rev-parse HEAD)
+git push --atomic --force-with-lease="refs/heads/$r1:$old1" --force-with-lease="refs/heads/$r2:$old2" origin "$new1:refs/heads/$r1" "$new2:refs/heads/$r2"
 ```
 
-Then each round above it, in order:
-
-```bash
-git rebase --onto lane/<slug>/r1 <old-r1-sha> lane/<slug>/r2
-git push --force-with-lease origin lane/<slug>/r2
-```
-
-This is fiddly and it is not your job. Send it to the lane's most recent
-implementer with `SendMessage` — it has the worktree and the branches. Rebasing
-is ordinary lane maintenance, not a review failure, so don't spend a fix round on
-it.
-
-`--force-with-lease` rather than `--force`: if an implementer pushed while you
-were rebasing, the lease refuses instead of destroying its commit.
+For deeper stacks, repeat the ancestry check and child rebase for each link and
+include every rewritten tip and lease in the push. Stop on divergence, conflicts
+or a refused push and inspect the lane before retrying. Recheck diffs and CI on
+the updated heads. Routine maintenance costs no fix round.
 
 ## When the user merges a mid-stack PR during the run
 
-GitHub retargets the orphaned child onto the merged PR's base automatically, so
-`lane/x/r2` becomes a PR against the default branch containing r1+r2's changes if r1 merged.
-That's usually what the user wanted. Verify rather than assume:
+Check the immediate child against the merged PR’s base. GitHub may retarget
+the child when the merged branch is deleted. If it still points to the old
+branch, retarget the child with `gh pr edit <child-pr> --repo OWNER/REPO --base <new-base>`.
 
 ```bash
 gh pr view <child-pr> --repo OWNER/REPO --json baseRefName,mergeable,mergeStateStatus
+gh pr diff <child-pr> --repo OWNER/REPO
 ```
 
-If `mergeable` is `CONFLICTING`, the child needs a rebase onto the new base —
-same recipe as above, dispatched to the implementer.
-
-Deleting the merged branch is what triggers the retarget, so if the user merged
-without deleting, the child still points at a stale branch. Say so rather than
-fixing their merge settings.
+Even a mergeable child can repeat its parent's changes after a squash or rebase
+merge. If it does, send the implementer the original parent SHA as the cutoff
+and the updated base as the destination for the child rebase above. Restack
+all descendants in order.
 
 ## Verifying a round is really only one round
 
@@ -102,8 +106,9 @@ gh pr diff <pr> --repo OWNER/REPO --name-only
 
 Two things to look at: the file list should sit inside the lane's `OWNS` globs,
 and it should not repeat the file list of the round below it wholesale. Same
-files across consecutive rounds is normal for a lane deepening one area; an exact
-superset including earlier rounds' additions means the base is wrong.
+files across consecutive rounds is normal for a lane deepening one area; if the
+paths overlap, inspect the actual diff for repeated changes before concluding
+the base is wrong.
 
 ## Handing the stacks over
 

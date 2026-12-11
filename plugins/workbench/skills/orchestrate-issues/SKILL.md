@@ -316,6 +316,8 @@ python3 <skill>/scripts/frontier.py --repo OWNER/REPO --parent 42
 
 Selectors: `--parent N` | `--label X` | `--milestone N` | `--issues 1,2,3`.
 Add `--json` when you want to branch on the result rather than read it.
+If a graph query fails, pause new dispatches until a fresh scan succeeds.
+Report the failed request and use its error to decide when to retry.
 
 It recurses into sub-issues of sub-issues, so splits you file appear without
 re-scoping. It classifies every issue as **ready** (open, no open blockers,

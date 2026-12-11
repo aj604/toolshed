@@ -43,11 +43,8 @@ one line."
 The pull is strongest right after a reviewer reports a one-line fix. Send it back
 to the implementer anyway — it still has the worktree and the reasoning.
 
-**The one carve-out: preserving work is not authoring it.** If an implementer stalls or dies
-holding uncommitted changes, committing them verbatim on its lane branch and pushing is loop
-maintenance — you write no code, change no line, and decide nothing about the increment. Label the
-commit as unreviewed and undescribed, and hand it to a fresh agent to evaluate. Losing hours of an
-agent's work to protect the letter of this rule serves nobody.
+If an implementer leaves unfinished work, preserve its worktree locally.
+Hand the changes to a replacement for inspection before anything is pushed.
 
 ## Step 1 — Preflight
 
@@ -340,12 +337,15 @@ is not evidence.
 
 - **You get compacted mid-run.** The repo is your state, not your memory.
   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/incremental-enhancement-lanes/scripts/lanes.py" --repo OWNER/REPO` reconstructs every lane
-  from branch names and open PRs: rounds, bases, tips, and any broken chain.
-  Rebuild the table from that and continue.
-- **A round's PR targets the wrong base.** The stack is broken and the diffs will
-  read as duplicates of each other. Retarget it (`gh pr edit <pr> --base
-  lane/<slug>/r<n-1>`) rather than letting a reviewer read a diff containing three
-  rounds of work.
+  from remote branches and same-repository PRs, including merged and closed rounds.
+  Match the results to the agreed charters and round budgets. `next_round` and
+  `next_base` describe the stack only. Resolve problems in that lane and confirm
+  review and CI against the current tip before advancing. If review evidence is
+  missing, resume Step 4 on the existing PR.
+- **A round's PR targets the wrong base.** Check its `expected_base` in
+  `lanes.py --json` against the live stack. Retarget the open PR with
+  `gh pr edit <pr> --repo OWNER/REPO --base <expected_base>` and verify
+  the diff. A merged parent can change the expected base.
 - **An implementer dies or returns nothing.** Its `Agent` result is null. Don't
   read its transcript — the `.output` file is a symlink to the full JSONL and will
   flood your context. Check whether a branch or draft PR survived, then
@@ -358,20 +358,16 @@ is not evidence.
   git -C <worktree> diff --stat <lane-tip>      # how much, and in which files?
   stat -f "%Sm %N" -t "%H:%M:%S" <worktree>/<owned-paths>/*   # when did files last change?
   ```
-  Stale mtimes plus a running agent means stalled, not working. Message it once with a concrete,
-  ordered instruction naming what you found on disk — that alone sometimes lands it. If nothing
-  changes: commit its work verbatim (tracked files only; leave scratch directories untracked),
-  push the lane branch, `TaskStop` it, and dispatch a fresh agent with the inheritance and
-  **explicit permission to discard it**. Tell that agent the previous author's judgement is not
-  evidence — a long silent run may mean excellent work or a lost agent, and it is the first to
-  actually look. A rejected inheritance is a real answer.
+  File timestamps alone miss long tests and builds. Ask the agent for its
+  current operation and last result. If it's stuck, confirm it has stopped
+  before handing off. Give the replacement the worktree path, base SHA and
+  charter. Have it inspect tracked and untracked files, recover relevant work
+  in its own worktree, and verify the round before pushing.
 - **A lane edits outside its OWNS paths.** Caught by review; send it back. If it's
   already in a merged-into-tip round, say so explicitly in the final report — the
   user needs to know which two stacks now conflict before they start merging.
-- **The user merges a mid-stack PR while the run is going.** GitHub retargets the
-  child PR onto the merged PR's base. Confirm the lane's remaining rounds still
-  chain correctly and rebase the tip if not; `references/stacking.md` has the
-  recipes.
+- **The user merges a mid-stack PR.** Check the child's actual base and diff.
+  Follow `references/stacking.md` to retarget it and restack affected descendants.
 - **Two lanes propose the same idea.** They're both reading the same trend line.
   Give the second one the first's declared increment in its brief and let it pick
   again — that's a charter overlap you drew, not an agent failure.
