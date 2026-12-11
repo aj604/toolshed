@@ -37,6 +37,29 @@ class FrontierTests(unittest.TestCase):
             self.assertEqual(frontier.main(), 0)
         return json.loads(self.out.getvalue())
 
+    def test_missing_total_requires_live_edges_before_dispatch(self):
+        first = dict(number=1, title="First", state="open", html_url="url",
+                     issue_dependencies_summary=dict(total_blocked_by=0, blocked_by=0))
+        second = dict(number=2, title="Second", state="open", html_url="url")
+        endpoint = ["api", "repos/o/r/issues/2/dependencies/blocked_by", "--paginate"]
+        argv = ["frontier.py", "--repo", "o/r", "--issues", "1,2", "--json"]
+        for response in ([first], [], SystemExit(1)):
+            with self.subTest(response=response), patch.object(sys, "argv", argv), \
+                 patch.object(frontier, "gh", side_effect=[first, second, [], response]) as gh, \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                if isinstance(response, SystemExit):
+                    with self.assertRaises(SystemExit):
+                        frontier.main()
+                    self.assertEqual(out.getvalue(), "")
+                else:
+                    self.assertEqual(frontier.main(), 0)
+                    result = json.loads(out.getvalue())
+                    self.assertEqual([n["number"] for n in result["ready"]],
+                                     [1] if response else [1, 2])
+                    if response:
+                        self.assertFalse(result["blocked"][0]["summary_stale"])
+                gh.assert_called_with(endpoint)
+
     def test_only_open_blocker_is_on_second_page(self):
         result = self.scan()
         self.assertEqual(result["ready"], [])
