@@ -35,7 +35,10 @@ worktree cleanup, and project status with:
 ```sh
 python3 tests/scripts/frontier_test.py
 python3 tests/scripts/issue-progress_test.py
+python3 tests/scripts/lanes_test.py
+python3 tests/scripts/pm-status_test.py
 python3 tests/scripts/workbench-helpers_test.py
+python3 -m unittest discover -s tests/baselines/commit-to-pr -p 'test_*.py'
 ```
 
 Skill evaluation records live under `tests/baselines/`. They document prior

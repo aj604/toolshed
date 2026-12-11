@@ -154,12 +154,13 @@ It reports work needing cleanup or rescue so you can decide what to do.
 
 ## Under the hood
 
-The skills are Markdown workflows with seven bundled agents and six Python
-helpers. The helpers use the standard library; work happens through git, `gh`,
-and Claude Code's agent tools.
+The skills are Markdown workflows with seven bundled agents, six standard-library
+Python helpers and two shell scripts. They use git, `gh` and Claude Code's agent tools.
 
 | Component | Role |
 |---|---|
+| `commit-to-pr/scripts/preflight.sh` | Detects unfinished Git operations and unresolved conflicts |
+| `commit-to-pr/scripts/verify-head.sh` | Checks the live push destination before publishing PR details |
 | `orchestrate-issues/scripts/frontier.py` | Reads issue dependencies and classifies ready, in-flight, blocked, and completed work |
 | `orchestrate-issues/scripts/prune_worktrees.py` | Removes subagent worktrees whose lanes merged or closed, once they hold nothing GitHub lacks, with any Cargo build directory each kept outside itself |
 | `incremental-enhancement-lanes/scripts/lanes.py` | Reconstructs branches, PRs, and stack bases for resume and verification |

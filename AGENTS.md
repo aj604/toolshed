@@ -5,7 +5,9 @@ improvements, GitHub issue orchestration, parallel enhancement lanes, pull reque
 issue-graph progress, and project status. `toolshed` is its marketplace name; preserve the install coordinates
 `aj604/toolshed` and `workbench@toolshed` when editing public copy.
 
-The plugin lives in `plugins/workbench/`. Its only executable code is
+The plugin lives in `plugins/workbench/`. The Commit to PR skill uses two shell helpers,
+`plugins/workbench/skills/commit-to-pr/scripts/preflight.sh` and
+`plugins/workbench/skills/commit-to-pr/scripts/verify-head.sh`. Its Python helpers are
 `plugins/workbench/skills/orchestrate-issues/scripts/frontier.py`,
 `plugins/workbench/skills/orchestrate-issues/scripts/prune_worktrees.py`,
 `plugins/workbench/skills/incremental-enhancement-lanes/scripts/lanes.py`,
