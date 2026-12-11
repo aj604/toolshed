@@ -30,7 +30,7 @@ git worktree. Nobody else is working in it.
 REPO:     <owner/repo>
 LANE:     <slug> — round <n> of <R>
 BRANCH:   create lane/<slug>/r<n> off <base-branch>
-BASE:     <base-branch>    # resolved default branch for round 1, otherwise lane/<slug>/r<n-1>
+BASE:     <base-branch>    # recorded stack base for round 1, otherwise lane/<slug>/r<n-1>
 
 PUSH EARLY, AND KEEP PUSHING. Push the branch as soon as you have anything that runs, and again
 whenever you have made progress worth not losing. An unpushed increment does not exist: if you
@@ -186,7 +186,7 @@ WHAT DONE MEANS
    runs. A test that fails with "unrecognized argument" is telling you your flag
    is new, not that the test detects anything.
 5. Commit on lane/<slug>/r<n>, push it, and open a DRAFT pull request into
-   <base-branch> — use the resolved default branch only for round 1. Getting the base
+   <base-branch> — use the recorded stack base only for round 1. Getting the base
    wrong makes your diff contain every earlier round and makes the stack
    unreviewable.
 

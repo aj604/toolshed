@@ -73,7 +73,8 @@ def collect_scope(repo: str, args: argparse.Namespace) -> list[dict]:
             ]
         ) or []
     else:
-        numbers = [n.strip() for n in args.issues.split(",") if n.strip()]
+        selectors = (n.strip() for n in args.issues.split(","))
+        numbers = dict.fromkeys(str(int(n)) if n.isdecimal() else n for n in selectors if n)
         items = [gh(["api", f"repos/{repo}/issues/{n}"]) for n in numbers]
     return expand_splits(repo, [i for i in items if i and is_issue(i)])
 
@@ -104,21 +105,10 @@ def expand_splits(repo: str, items: list[dict]) -> list[dict]:
 
 
 def blockers_of(repo: str, number: int) -> list[dict]:
-    """Native blocked-by edges for one issue. Empty list when the API 404s.
-
-    A 404 here means dependencies are unavailable on this repo (older GHES,
-    or the feature is off) rather than "no blockers" -- the caller distinguishes
-    the two via the summary counts, which are absent in that case.
-    """
-    proc = subprocess.run(
-        ["gh", "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by"],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        return []
-    out = proc.stdout.strip()
-    return json.loads(out) if out else []
+    """Read all blocker pages or fail the scan before reporting any ready work."""
+    return gh([
+        "api", f"repos/{repo}/issues/{number}/dependencies/blocked_by", "--paginate"
+    ]) or []
 
 
 PROSE_BLOCKER = re.compile(r"blocked\s+by[:\s]+((?:[,\s]*#\d+)+)", re.IGNORECASE)
@@ -230,9 +220,11 @@ def main() -> int:
         summary = issue.get("issue_dependencies_summary") or {}
         if summary:
             deps_supported = True
-        summary_open = summary.get("blocked_by", 0)
+        summary_open = summary.get("blocked_by")
 
-        blockers = blockers_of(args.repo, num) if summary.get("total_blocked_by") else []
+        # Missing metadata on a single issue must not silently clear its gates.
+        blockers = (blockers_of(args.repo, num)
+                    if summary.get("total_blocked_by") != 0 else [])
         edges[num] = [b["number"] for b in blockers]
 
         # The summary's open-blocker count lags the live edge states -- long
@@ -242,9 +234,9 @@ def main() -> int:
         live_open = [b for b in blockers if b["state"] == "open"]
         if blockers:
             open_blockers = len(live_open)
-            summary_stale = summary_open != open_blockers
+            summary_stale = summary_open is not None and summary_open != open_blockers
         else:
-            open_blockers = summary_open
+            open_blockers = summary_open or 0
             summary_stale = False
 
         declared = prose_blockers(issue.get("body"))
@@ -315,8 +307,8 @@ def main() -> int:
     if not deps_supported:
         warnings.append(
             "No issue_dependencies_summary on any issue -- native dependencies look "
-            "unavailable on this repo. The graph below treats every issue as unblocked, "
-            "which is almost certainly wrong. Stop and confirm before dispatching."
+            "unavailable on this repo. The graph uses live blocker lists only. "
+            "Stop and confirm before dispatching."
         )
     for cycle in cycles:
         warnings.append(

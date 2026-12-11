@@ -55,6 +55,12 @@ Work through an existing issue graph:
 Work through the sub-issues of #42 with agents. Ask me to agree the run contract first.
 ```
 
+Check what remains under #42 before starting more work.
+
+```text
+/workbench:issue-progress #42
+```
+
 Build options you can review independently:
 
 ```text
@@ -84,6 +90,8 @@ Catch up after a few days away:
   gets a spec review; the stacks stay open for human review.
 - **Commit to PR** packages existing work. Validation belongs to the workflow
   that produced the changes and to CI.
+- **Issue progress** reads the issue graph and recommends what to start next
+  without dispatching agents or changing issues.
 - **PM status** gathers GitHub, git, and available session history to tell you
   where the work ended up.
 

@@ -6,7 +6,7 @@ Usage: check_report.py REPORT.md [--facts GATHER.json]
 Counting words by eye is unreliable. This counts them, plus sentences, pictures and
 lines, and prints one line per problem. Exit 0 means the draft is within every limit.
 With --facts (the gather.py JSON), it also checks that every open PR shows up with a CI
-state. Stdlib only.
+state or that the draft discloses unavailable PR data. Stdlib only.
 """
 import argparse
 import json
@@ -17,13 +17,31 @@ BUCKETS = ("Landed", "In flight", "Needs you", "Next up")
 LABEL = re.compile(r"^\*\*(Landed|Staged|Sessions|In flight|Needs you|Next up|Cleanup)\b")
 ITEM = re.compile(r"^(\d+)\.\s")
 REF = re.compile(r"#\d+(?!\d)")
-CI_WORDS = re.compile(r"\b(CI|checks?|green|red|passing|failing|failed|pending|no runs?)\b", re.I)
+PR_NOUN = r"(?:PRs|pull requests)"
+EMPTY_FLIGHT = re.compile(
+    rf"\b(?:no|zero|0)\s+(?:open\s+)?{PR_NOUN}\b"
+    rf"|\b(?:open\s+)?{PR_NOUN}\s*[:=–—-]\s*(?:none|zero|0)\b"
+    r"|\bno open (?:PR|pull request)[.!]?$"
+    r"|\bnothing in flight\b"
+    r"|^(?:none|nothing)[.!]?$", re.I,
+)
+CI_STATES = {
+    "passing": re.compile(r"\b(green|passing|passed|successful)\b", re.I),
+    "failing": re.compile(r"\b(red|failing|failed|failure)\b", re.I),
+    "pending": re.compile(r"\b(pending|queued|running|in progress)\b", re.I),
+    "none": re.compile(r"\b(none|no (CI( runs?)?|checks?|runs?))\b", re.I),
+}
 STOP = set("""that this with from have been were they them their there what when which while into onto
 than then also only just still since because about after before under over does done your it's isn't
 nothing every each both either other more most some such these those would could should will""".split())
 
 LIMITS = {"verdict_words": 40, "verdict_sentences": 2, "needs_words": 40, "needs_sentences": 2,
           "next_items": (2, 6), "next_words": 25, "cleanup_words": 50, "pictures": 3, "lines": 70}
+
+
+def claims_empty_flight(line):
+    plain = re.sub(r"^(?:In flight:?\s*|[-*]\s+)", "", line.replace("**", ""))
+    return EMPTY_FLIGHT.search(plain)
 
 
 def words(text):
@@ -183,14 +201,37 @@ def check(text, facts=None):
     if len(r["lines"]) > LIMITS["lines"]:
         flag("length", f"{len(r['lines'])} lines; aim for 70 or fewer")
 
-    if facts:
-        for pr in (facts.get("github") or {}).get("open") or []:
+    if facts is not None:
+        open_prs = (facts.get("github") or {}).get("open")
+        if open_prs is None:
+            disclosure = re.compile(r"(?:\*\*In flight:\*\*\s*|[-*]\s+)?Open PR data unavailable\.?", re.I)
+            flight = [line.strip() for s in r["sections"] if s["label"] == "In flight"
+                      for _, line in s["lines"]]
+            if not any(disclosure.fullmatch(line) for line in flight):
+                flag("In flight", "PR lookup unavailable. Write 'Open PR data unavailable.' on its own line")
+                return problems
+            flight.extend(line.strip() for f in pictures
+                          if f["section"] and f["section"]["label"] == "In flight"
+                          for line in f["body"])
+            if any(claims_empty_flight(line) for line in flight):
+                flag("In flight", "PR lookup unavailable. Remove the claim that there are no open PRs")
+            return problems
+
+        coverage = {"In flight", "Needs you", "Cleanup"}
+        lines = [line for s in r["sections"] if s["label"] in coverage for _, line in s["lines"]]
+        for f in pictures:
+            if f["section"] and f["section"]["label"] in coverage:
+                lines.extend(f["body"])
+        for pr in open_prs:
             tag = f"#{pr['number']}"
-            hits = [l for l in r["lines"] if re.search(re.escape(tag) + r"(?!\d)", l)]
+            hits = [line for line in lines if tag in REF.findall(line)]
+            state = (pr.get("checks") or {}).get("state")
+            patterns = [CI_STATES[state]] if state in CI_STATES else CI_STATES.values()
             if not hits:
                 flag(f"PR {tag}", "open PR missing; every open PR goes under In flight, Needs you, or Cleanup")
-            elif not any(CI_WORDS.search(l) for l in hits):
-                flag(f"PR {tag}", "open PR shown without its CI state (passing, failing, none), even on the Cleanup line")
+            elif not any(pattern.search(line) for line in hits for pattern in patterns):
+                expected = state or "passing, failing, pending, or none"
+                flag(f"PR {tag}", f"open PR shown without its CI state ({expected}) on the same line")
     return problems
 
 

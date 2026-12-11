@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+OPEN_PR_LIMIT = 100
 FIRST_RUN_LOOKBACK = timedelta(hours=48)
 BRANCH_NUMBER = re.compile(r"(?:^|[/_-])(\d+)(?=$|[/_-])")
 PART_OF = re.compile(r"(?i)\b(?:part of|works? (?:on|toward)|towards?)\s+#(\d+)")
@@ -195,7 +196,7 @@ def github_section(root, since, owner_repo, default):
     jobs = {
         "merged": ["pr", "list", "--state", "merged", "--search", f"merged:>={s}", "--limit", "100", "--json", pr_fields_done],
         "closed_unmerged": ["pr", "list", "--state", "closed", "--search", f"closed:>={s} is:unmerged", "--limit", "50", "--json", pr_fields_done],
-        "open": ["pr", "list", "--state", "open", "--limit", "100", "--json", pr_fields_open],
+        "open": ["pr", "list", "--state", "open", "--limit", str(OPEN_PR_LIMIT), "--json", pr_fields_open],
         "issues_closed": ["issue", "list", "--state", "closed", "--search", f"closed:>={s}", "--limit", "100",
                           "--json", "number,title,url,closedAt,stateReason"],
         "issues_opened": ["issue", "list", "--state", "all", "--search", f"created:>={s}", "--limit", "100",
@@ -228,7 +229,9 @@ def github_section(root, since, owner_repo, default):
 
     # Issue frontier: which open issues have open blockers (GitHub native dependencies)?
     open_issues = results.get("issues_open") or []
-    in_progress = {n for pr in results.get("open") or [] for n in pr["works_on"]}
+    open_prs = results["open"]
+    prs_complete = open_prs is not None and len(open_prs) < OPEN_PR_LIMIT
+    in_progress = {n for pr in open_prs or [] for n in pr["works_on"]}
 
     def links(issue):
         n = issue["number"]
@@ -253,11 +256,13 @@ def github_section(root, since, owner_repo, default):
         issue["milestone"] = (issue.get("milestone") or {}).get("title")
         issue["open_blockers"] = b
         issue["has_open_pr"] = issue["number"] in in_progress
+        if not issue["has_open_pr"] and not prs_complete:
+            issue["has_open_pr"] = None
         # A parent is tracked through its children (or waits to be closed), never picked up itself.
         if issue["has_open_pr"] or b or children:
             issue["ready"] = False
-        elif b is None and deps_supported:
-            issue["ready"] = None  # blockers weren't fetched, so readiness is unknown
+        elif issue["has_open_pr"] is None or b is None or children is None:
+            issue["ready"] = None
         else:
             issue["ready"] = True
         # Parent/sub-issue links, so epics can be drawn as trees. None when not fetched or the call failed.
@@ -357,7 +362,7 @@ def frontier_changes(previous, current):
     for n in sorted(set(previous) | set(current), key=int):
         was = (previous.get(n) or {}).get("state")
         now = (current.get(n) or {}).get("state", "closed")
-        # "unknown" means blockers weren't fetched, so a move to or from it isn't a real change.
+        # "unknown" means readiness evidence was incomplete, so a move to or from it isn't a real change.
         if was == now or (was and now != "closed" and "unknown" in (was, now)):
             continue
         changes.append({"number": int(n), "title": (current.get(n) or previous[n])["title"], "from": was, "to": now})

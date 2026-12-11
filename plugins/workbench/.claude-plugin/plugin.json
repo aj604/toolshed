@@ -1,6 +1,6 @@
 {
   "name": "workbench",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Put your coding agents to work. Six Claude Code skills to ship improvements, orchestrate GitHub issues, build parallel PR stacks, open pull requests, chart issue-graph progress, and catch up on what shipped.",
   "license": "MIT",
   "homepage": "https://github.com/aj604/toolshed",

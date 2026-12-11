@@ -47,6 +47,7 @@ if args[:2] == ["repo", "view"]:
     print("develop")
 elif args[:2] == ["api", "graphql"]:
     assert "--paginate" in args, "pull requests must be paginated, not capped"
+    assert any("isCrossRepository" in arg for arg in args)
     for pr in json.load(open(PRS)):
         print(json.dumps(pr))
 elif args[0] == "api":
@@ -65,7 +66,23 @@ else:
                 "baseRefName": base, "isDraft": False, "state": state,
                 "url": f"https://example.test/{number}",
                 "mergedAt": "2026-10-01T00:00:00Z" if merged else None,
-                "reviewDecision": ""}
+                "reviewDecision": "", "isCrossRepository": False}
+
+    def test_fork_pr_cannot_stand_in_for_a_local_round(self):
+        fork = dict(self.pr(12, "lane/cli/r1", "develop"), isCrossRepository=True)
+        report = self.lane_report([fork], ["lane/cli/r1"])
+        self.assertIsNone(report["lanes"]["cli"]["rounds"][0]["pr"])
+
+    def test_latest_inactive_pr_wins_unless_a_round_is_open(self):
+        report = self.lane_report([
+            self.pr(10, "lane/cli/r1", "develop", state="CLOSED"),
+            self.pr(11, "lane/cli/r1", "develop", state="MERGED", merged=True),
+            self.pr(12, "lane/cli/r2", "develop"),
+            self.pr(13, "lane/cli/r2", "develop", state="CLOSED"),
+        ], ["lane/cli/r2"])
+        rounds = report["lanes"]["cli"]["rounds"]
+        self.assertEqual([r["pr"]["number"] for r in rounds], [11, 12])
+        self.assertEqual(report["problems"], [])
 
     def broken_stack_report(self):
         # A remote branch with no PR must survive reconstruction. Round 2's PR
@@ -99,13 +116,14 @@ else:
         self.assertEqual(rounds[1]["expected_base"], "develop")
         self.assertEqual(report["problems"], [])
 
-    def test_a_child_still_on_its_merged_parent_is_told_to_delete_it(self):
+    def test_a_child_still_on_its_merged_parent_needs_retargeting(self):
         report = self.lane_report(
             [self.pr(11, "lane/cli/r1", "develop", state="MERGED", merged=True),
              self.pr(12, "lane/cli/r2", "lane/cli/r1")],
             ["lane/cli/r1", "lane/cli/r2"])
         self.assertEqual(len(report["problems"]), 1)
         self.assertIn("still targets lane/cli/r1, which merged", report["problems"][0])
+        self.assertIn("retarget the child onto develop", report["problems"][0])
 
     def test_rounds_beyond_two_hundred_pull_requests_are_not_lost(self):
         # The merged r1's branch is gone; its PR is the 251st, past the old cap.
@@ -501,6 +519,28 @@ Main is green and #12 is ready to merge.
                                                  "3 worktrees whose branches merged; PR #30 (target gone)."), facts)
         self.assertIn("PR #30: open PR shown without its CI state", out)
         self.assertNotIn("PR #12", out)
+
+    def test_verdict_and_next_up_do_not_count_as_open_pr_coverage(self):
+        facts = {"github": {"open": [{"number": 12}]}}
+        draft = self.GOOD.replace("#12 is green", "#120 is green")
+        code, out = self.check(draft, facts)
+        self.assertEqual(code, 1)
+        self.assertIn("PR #12: open PR missing", out)
+
+    def test_open_pr_ci_must_match_gathered_state(self):
+        facts = {"github": {"open": [{"number": 12, "checks": {"state": "pending"}}]}}
+        for wording in ("green", "waiting on CI"):
+            code, out = self.check(self.GOOD.replace("#12 is green", "#12 is " + wording), facts)
+            self.assertEqual(code, 1)
+            self.assertIn("PR #12", out)
+        self.assertEqual(self.check(self.GOOD.replace("#12 is green", "#12 has CI pending"), facts)[0], 0)
+
+    def test_ci_in_a_picture_and_no_checks_in_cleanup_count(self):
+        facts = {"github": {"open": [{"number": 30, "checks": {"state": "none"}},
+                                     {"number": 31, "checks": {"state": "failing"}}]}}
+        draft = self.GOOD.replace("3 worktrees whose branches merged.", "PR #30 (draft, no checks).")
+        draft = draft.replace("**Needs you**", "**Needs you**\n```text\n└── #31 CI red\n```")
+        self.assertEqual(self.check(draft, facts)[0], 0)
 
 
 class PruneWorktrees(unittest.TestCase):

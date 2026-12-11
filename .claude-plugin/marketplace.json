@@ -1,6 +1,6 @@
 {
   "name": "toolshed",
-  "description": "Home of Workbench: five Claude Code skills for shipping improvements, coordinating agents, opening pull requests, and catching up on what shipped.",
+  "description": "Workbench bundles six Claude Code skills for shipping improvements, coordinating agents, opening pull requests, tracking issue progress, and catching up on what shipped.",
   "owner": {
     "name": "Avery Jones",
     "email": "avery.jones.nyc@gmail.com"
@@ -9,7 +9,7 @@
     {
       "name": "workbench",
       "source": "./plugins/workbench",
-      "description": "Put your coding agents to work. Ship an improvement, orchestrate GitHub issues, build parallel PR stacks, turn changes into pull requests, and catch up on project status."
+      "description": "Put your coding agents to work. Ship an improvement, orchestrate GitHub issues, build parallel PR stacks, open pull requests, chart issue progress, and catch up on project status."
     }
   ]
 }

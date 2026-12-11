@@ -34,8 +34,9 @@ a PR. An optional area narrows the search:
 ```
 
 Use this when you want the agent's judgment about what comes next. With a
-remote configured, the result is a PR; in a local-only repo, it commits the
-work locally.
+remote configured, the default result is a PR. In a local-only repo, it commits
+the work locally. If verification fails, it leaves the edits in the worktree
+and reports what blocked the change.
 
 [Skill instructions](skills/enhance/SKILL.md)
 
@@ -118,7 +119,9 @@ opened a PR yet as in flight too.
 
 Turn uncommitted changes or unpushed commits into a new or updated PR. The
 skill reads the diff, follows the repo's commit conventions, stages the
-relevant files, creates a branch when needed, commits, and pushes.
+relevant files, creates a branch when needed, commits, and pushes. It can also
+open a PR for a branch you've already pushed. When updating a stacked PR, it
+preserves the existing base.
 
 Use `--draft` for a draft PR. This step packages the work; it does not run
 tests, builds, or code review. It carries forward validation evidence supplied
@@ -151,12 +154,13 @@ It reports work needing cleanup or rescue so you can decide what to do.
 
 ## Under the hood
 
-The skills are Markdown workflows with seven bundled agents and six Python
-helpers. The helpers use the standard library; work happens through git, `gh`,
-and Claude Code's agent tools.
+The skills are Markdown workflows with seven bundled agents, six standard-library
+Python helpers and two shell scripts. They use git, `gh` and Claude Code's agent tools.
 
 | Component | Role |
 |---|---|
+| `commit-to-pr/scripts/preflight.sh` | Detects unfinished Git operations and unresolved conflicts |
+| `commit-to-pr/scripts/verify-head.sh` | Checks the live push destination before publishing PR details |
 | `orchestrate-issues/scripts/frontier.py` | Reads issue dependencies and classifies ready, in-flight, blocked, and completed work |
 | `orchestrate-issues/scripts/prune_worktrees.py` | Removes subagent worktrees whose lanes merged or closed, once they hold nothing GitHub lacks, with any Cargo build directory each kept outside itself |
 | `incremental-enhancement-lanes/scripts/lanes.py` | Reconstructs branches, PRs, and stack bases for resume and verification |

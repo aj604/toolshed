@@ -5,7 +5,7 @@ description: Use when the user invokes /workbench:enhance or asks for one autono
 
 # Enhance
 
-Requires git and authenticated GitHub CLI (`gh`) when a remote is configured. Shipping uses the bundled `workbench:commit-to-pr` skill.
+Requires git and, for GitHub access, authenticated GitHub CLI (`gh`). Shipping uses the bundled `workbench:commit-to-pr` skill.
 
 The user has handed you an open mandate: work out what this project should
 become next, and build a piece of it. They deliberately did not say what.
@@ -19,13 +19,11 @@ already have: the thing they'd have wanted if they'd thought of it.
 The target is **"huh — I wouldn't have thought of that, and now I can't unsee
 it."** Aim there.
 
-## The one rule: do not ask
+## Decide the improvement autonomously
 
-No clarifying questions. Not about scope, not about which of two options they'd
-prefer, not "before I start, should I…". A question defeats the entire point —
-they invoked this precisely so they wouldn't have to think about it yet.
-
-You will hit ambiguity anyway. Resolve it, in this order:
+Choose the scope and implementation without asking the user to rank options.
+Respect explicit limits on committing, pushing, or opening a PR. Resolve
+design ambiguity in this order:
 
 1. **Read more code.** Most "questions" are answered three files away.
 2. **Follow the repo's existing convention.** If there's one way things are done
@@ -33,11 +31,18 @@ You will hit ambiguity anyway. Resolve it, in this order:
 3. **Take the reversible option.** When genuinely torn, pick the one that's
    cheaper to undo, and note it as an assumption in the PR body.
 
-Stating an assumption in the PR is the substitute for asking. The user gets to
-disagree with it in review, which costs them one comment instead of a
-conversation.
-
 ## Phase 1 — Understand the trajectory
+
+Check `git status --short --branch` and `git remote -v`. Use the user's chosen
+base if specified. Otherwise use local HEAD for local-only work or a repo
+without a remote. For a PR, resolve the actual default branch with
+`gh repo view --json defaultBranchRef -q .defaultBranchRef.name` unless the
+user chose a base, then fetch the selected branch. Record the base SHA.
+
+If the checkout has staged, unstaged, or untracked work, or HEAD differs
+from the base SHA, use a separate clean worktree at that SHA for exploration,
+implementation, and shipping. Leave the original checkout and index intact.
+If you can't establish or isolate the base, report the blocker.
 
 You are not inventorying the codebase. You are working out what it's *for*, who
 uses it, and which way it has been moving.
@@ -59,7 +64,7 @@ feel in ninety seconds of use is friction nobody has written down yet — which 
 exactly why it's still there.
 
 If a domain argument was given, it narrows *where you look*, not how good the
-pick has to be. `/enhance perf` means find the best performance change, not
+pick has to be. `/workbench:enhance perf` means find the best performance change, not
 settle for a mediocre one because it was the only performance-shaped thing in
 sight.
 
@@ -67,7 +72,7 @@ sight.
 
 This phase is the whole value of the skill. Implementation is the easy part;
 choosing something the user wouldn't have thought of, that's still right, is
-what's hard. Do it in the main thread so the reasoning is visible.
+what's hard. Choose in the main thread and summarize the tradeoffs in the handoff.
 
 **Generate at least five candidates of your own, then throw out your first
 two.** Recorded items — the TODO, the roadmap entry, the open issue — don't
@@ -117,6 +122,37 @@ something. What does that commitment make possible that hasn't been claimed yet?
   one, and the safe alternative is a backlog item.
 - **The grand refactor.** Even when it's right, it isn't this.
 
+### Try to disprove the leading idea
+
+State the user's desired outcome without naming your proposed feature. Try
+to achieve it on the recorded base with the closest existing workflow,
+including combinations of options or calls. Reuse Phase 1 evidence when it
+answers the question. If running it is impractical, trace a concrete input
+through the code and label the result as a trace.
+
+If the workflow succeeds but seems laborious, try two independent items
+together. Check for an existing batch option or reusable composition. What
+must the user still do by hand for each item, even after one-time setup?
+
+- If the workflow already delivers the outcome without avoidable manual
+  work, drop the duplicate and check the next candidate. A missing shortcut
+  alone proves little.
+- If manual work repeats, isolate the avoidable step. For example, a
+  validator that stops at the first error forces a rerun to discover the
+  next one. Reporting both errors together saves that rerun. The operator
+  still decides how to repair each record.
+- If it gets partway there, narrow the idea to the remaining cost or failure.
+  For example, a validator may reject a bad record yet leave the operator
+  searching the whole file to locate it.
+- If the evidence rules out your approach, look for a feasible one within
+  scope or move on. For example, recovering discarded data requires acting
+  before the step that loses it.
+
+Carry the existing workflow and the observed gap into `WHY`. Use that case
+for the implementer's before-and-after check. For an effort claim, put
+the repeated case in `DONE WHEN` and compare the number of user actions
+needed for the same result.
+
 ### The tie-breaker
 
 Nobody approved this pick, so imagine the maintainer opening the PR cold:
@@ -153,8 +189,6 @@ be timid:
 - New dependencies, unless the change is genuinely impossible without one —
   prefer the standard library, and say so in the PR if you added one
 
-Work on a fresh branch. Never commit to the repository's default branch.
-
 Declining is a real option, but a high bar — a project with a direction almost
 always has a next step, and "nothing to build" usually means you stopped
 generating candidates too early. Go back and generate five more. Only report
@@ -163,11 +197,13 @@ invention for its own sake. Shipping filler to have shipped something is worse.
 
 ## Phase 3 — Spec
 
+Create a fresh feature branch at the recorded SHA in the selected worktree.
 Write the implementation spec before dispatching. The implementer subagent has
 none of your context, so the spec has to stand alone — anything you leave
 implicit gets re-derived, badly or not at all.
 
 ```
+WORKTREE: <absolute path, feature branch, base SHA>
 GOAL: <one paragraph, concrete enough to be unambiguous>
 WHY: <the insight behind the pick — keeps the implementer from drifting>
 FILES: <the files to touch>
@@ -182,62 +218,42 @@ a sprawling one.
 
 ## Phase 4 — Implement
 
-Dispatch one subagent with the spec. Instruct it to:
+Dispatch one subagent with the spec. Have it work only in the named
+worktree and leave committing and shipping to you. Require these checks:
 
-- Match surrounding style — naming, error handling, test structure, comment
-  density. New code should be unidentifiable as new.
-- **Verify by execution, not by reading.** Run the test suite, or run the code
-  path, or exercise the CLI. "It compiles" and "the diff looks right" are not
-  verification. If there's no test suite, run the thing directly.
-- **Capture the "before" state by running it too.** The claim that justifies the
-  pick — the traceback, the wrong exit code, the broken output — is the one
-  you're most likely to assert from reading the source and least likely to
-  re-check, because by the time you're writing it up it feels like established
-  fact. It is also the claim the whole change rests on. Check out the pre-change
-  code and record what it actually does, with the same rigour as the after.
-- **Re-run the ordinary path, not just the motivating one.** Before/after on the
-  broken case shows the fix; it doesn't show what changed for everyone else. Run
-  the most common invocation — the README example, the bundled sample input — on
-  old and new code and compare stdout *and* stderr. A new warning that fires on
-  every normal run is a regression in the experience even when every test is
-  green, and it's easy to miss because you were looking at the edge case.
-- **Green tests prove less than they appear to.** A passing test only shows it
-  passes against the code you wrote; it doesn't show it would have caught the
-  problem. Break the behavior on purpose and confirm the suite notices — revert
-  *only* the logic under test, keeping any new surface area in place, or mutate
-  the property the code is supposed to guarantee. Two ways this bites: a test
-  that fails with `unrecognized argument` is telling you the flag is new, not
-  that the test detects the bug; and a suite that only asserts *relational*
-  properties (this equals that, the length is right) can pass 10/10 while you
-  swap the hash algorithm underneath it.
-- Report the actual command and its actual output, including failures. Paste
-  what the terminal emitted; never retype, tidy, or reassemble a session into
-  what it "would have" printed. A reconstructed transcript is fabrication even
-  when every value in it happens to be right, because the one thing a reader
-  wants from raw output — evidence it actually ran — is precisely what
-  reconstruction removes. The tell is a log too clean to be real: a
-  copy-pasteable command that isn't on `PATH`, no shell noise, no missing
-  quotes, nothing that errored on the first try.
-- If a verification step went wrong, append the correction rather than
-  regenerating the log. A verification log that edits out its own wrong moment
-  is worth less than one that shows it.
+1. **Before editing**, run the motivating case and the ordinary path (e.g.
+   the README example) on the recorded base. Capture the commands, inputs,
+   exit codes, stdout and stderr. For a UI, record the observed behavior.
+2. Implement the change following local conventions. Repeat both cases with
+   the same inputs and conditions. Compare both output streams and exit
+   codes. Investigate unexpected differences, including new warnings on
+   successful runs. Run the relevant suite if available.
+3. Check that a regression test detects the specific wrong behavior. For
+   example, a missing flag error alone proves nothing about the result of
+   that flag. If needed, temporarily change just the new logic to produce
+   a wrong result, confirm the assertion fails, restore the logic and rerun.
+4. Return actual commands and verbatim output excerpts, including failures
+   and corrections. Label omissions and redact secrets before sharing.
+   Never reconstruct a transcript.
 
-When it returns, read the diff yourself. Confirm the scope held and the change is
-what you specified — a subagent reporting success is evidence, not proof. If
-verification didn't genuinely run, run it now before going further.
+Review the diff yourself, including new files. Check the result against
+`DONE WHEN` and the ordinary-path comparison. Run missing checks, fix
+regressions and rerun affected cases. If the outcome remains unverified or
+a regression remains, leave the changes local and report the worktree,
+branch and blocker. Do not ship.
 
 ## Phase 5 — Ship
 
-Check for a remote first (`git remote -v`).
+Check the worktree and branch against the spec. Package only your changes.
+If the user requested local edits only, stop with the summary below.
 
-**With a remote:** invoke the `workbench:commit-to-pr` skill. Invoking `/workbench:enhance` is the
-authorization for the PR; it lands on a feature branch, never on the default branch.
+**With a remote and PRs allowed:** invoke `workbench:commit-to-pr` from the
+selected worktree. Pass the resolved base branch and the body below, including
+verification evidence. Never commit to the default branch.
 
-**Without one:** skip `workbench:commit-to-pr` entirely rather than invoking it and letting
-it fail at the push. Commit to the feature branch yourself, write the same
-content as a summary instead of a PR body, and say the PR step was skipped
-because there's nowhere to push. The user still gets a reviewable commit, which
-was the point.
+**Without a remote or when push or PR creation is excluded:** stage only the
+intended paths, review the staged diff and commit on the feature branch.
+Give the same summary and explain why the PR was skipped.
 
 The PR body has to sell an idea the user hasn't had yet. Include:
 
@@ -257,6 +273,5 @@ The PR body has to sell an idea the user hasn't had yet. Include:
 
 ## Report back
 
-Close with the PR link, the one-line pick, and the strongest runner-up. If the
-user disagrees with the pick, the runner-up is what they'll reach for, and
-offering it costs one sentence.
+Close with the PR link or local worktree and commit (if any), the one-line
+pick, and the strongest runner-up.

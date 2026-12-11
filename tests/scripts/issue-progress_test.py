@@ -79,6 +79,45 @@ class Dependencies(unittest.TestCase):
         again = analyse(g, ref(1), {}, {})
         self.assertEqual(r["critical_path"], again["critical_path"], "deterministic")
 
+    def test_cycle_shows_only_the_loop_and_skipped_dependency(self):
+        g = graph(i1=issue("root", kids=[2, 3, 4, 5]), i2=issue("outside", blocked=[3]),
+                  i3=issue("a", blocked=[5]), i5=issue("b", blocked=[4]), i4=issue("c", blocked=[3]))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#5 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3."
+        ])
+        self.assertEqual(r["critical_path"], [ref(4), ref(5), ref(3), ref(2)])
+        self.assertIn("#3 → #5 → #4 → #3", summary(r, make_label(R)))
+
+    def test_cycle_explains_inherited_and_expanded_parent_links(self):
+        g = graph(i1=issue("root", kids=[2, 4]), i2=issue("feature", kids=[3], blocked=[4]),
+                  i3=issue("child"), i4=issue("gate", blocked=[2]))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["critical_path"], [ref(4), ref(3)])
+        self.assertEqual(r["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3. "
+            "o/r#3's ancestor o/r#2 is blocked by o/r#4. "
+            "o/r#4 is blocked by o/r#3's ancestor o/r#2."
+        ])
+        self.assertIn("#3's ancestor #2 is blocked by #4", summary(r, make_label(R)))
+
+    def test_direct_cycle_ignores_unrelated_inherited_blocker(self):
+        g = graph(i1=issue("root", kids=[2, 4, 5]), i2=issue("feature", kids=[3], blocked=[5]),
+                  i3=issue("child", blocked=[4]), i4=issue("gate", blocked=[3]), i5=issue("other"))
+        self.assertEqual(analyse(g, ref(1), {}, {})["warnings"], [
+            "blocked-by cycle (each waits for the next): o/r#3 → o/r#4 → o/r#3. "
+            "Critical path skips o/r#4 waiting on o/r#3."
+        ])
+
+    def test_shared_blocker_is_not_a_cycle(self):
+        g = graph(i1=issue("root", kids=[2, 3, 4, 5]), i2=issue("join", blocked=[3, 4]),
+                  i3=issue("left", blocked=[5]), i4=issue("right", blocked=[5]), i5=issue("gate"))
+        r = analyse(g, ref(1), {}, {})
+        self.assertEqual(r["warnings"], [])
+        self.assertEqual(r["critical_path"], [ref(5), ref(3), ref(2)])
+
     def test_external_blocker(self):
         g = graph(i1=issue("root", kids=[2]), i2=issue("x", blocked=["other/repo#7"]))
         r = analyse(g, ref(1), {}, {})
@@ -135,6 +174,26 @@ class Hazards(unittest.TestCase):
         r = analyse(g, ref(1), closers, {}, "main")
         self.assertEqual(len(r["pr_hazards"]), 1)
         self.assertIn("3 PRs target feature/x", r["pr_hazards"][0])
+
+    def test_one_draft_closing_two_leaves_counts_once_per_hazard(self):
+        g = graph(i1=issue("root", kids=[2, 3]), i2=issue("a"), i3=issue("b"))
+        pr = {"number": 7, "draft": True, "base": "feature/x"}
+        r = analyse(g, ref(1), {ref(2): [pr], ref(3): [pr]}, {}, "main")
+        self.assertEqual(r["totals"]["flight"], 2)
+        self.assertEqual(len(r["pr_hazards"]), 2)
+        for hazard in r["pr_hazards"]:
+            self.assertEqual(hazard.count("#7"), 1)
+            self.assertNotIn("2 PRs", hazard)
+            self.assertIn(ref(2), hazard)
+            self.assertIn(ref(3), hazard)
+
+    def test_landing_pr_reports_draft_and_base_hazards(self):
+        g = graph(i1=issue("root", kids=[2]), i2=issue("done", "closed"))
+        pr = {"number": 9, "draft": True, "base": "feature/x"}
+        r = analyse(g, ref(1), {ref(1): [pr]}, {}, "main")
+        self.assertTrue(any("feature/x" in h for h in r["pr_hazards"]))
+        self.assertTrue(any("draft" in h for h in r["pr_hazards"]))
+        self.assertTrue(any("landing" in h for h in r["pr_hazards"]))
 
 
 class Parsing(unittest.TestCase):

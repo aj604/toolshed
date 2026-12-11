@@ -208,21 +208,37 @@ def analyse(g, root, closers, notes, default_branch=None):
         return seen
 
     # Longest serial chain. Back edges (cycles) are skipped and reported.
-    memo, colour, cycles = {}, {}, set()
+    memo, active, path = {}, {}, []
+
+    def cycle_details(loop):
+        # Recover the recorded links only for edges in the reported loop.
+        for x, y in zip(loop, loop[1:]):
+            sources = list(ancestry(x))
+            targets = set(ancestry(y)) - set(sources)
+            for a in sources:
+                for b in sorted(targets.intersection(g[a]["blockedBy"])):
+                    if a != x or b != y:
+                        source = x if a == x else f"{x}'s ancestor {a}"
+                        target = y if b == y else f"{y}'s ancestor {b}"
+                        yield f" {source} is blocked by {target}."
 
     def chain(n):
         if n in memo:
             return memo[n]
-        colour[n] = "grey"
+        active[n] = len(path)
+        path.append(n)
         best = []
         for d in sorted(waits[n]):
-            if colour.get(d) == "grey":
-                cycles.add(tuple(sorted((n, d))))
+            if d in active:
+                loop = path[active[d]:] + [d]
+                warnings.append(f"blocked-by cycle (each waits for the next): {' → '.join(loop)}. "
+                                f"Critical path skips {n} waiting on {d}." + "".join(cycle_details(loop)))
                 continue
             c = chain(d)
             if len(c) > len(best):
                 best = c
-        colour[n] = "black"
+        path.pop()
+        del active[n]
         memo[n] = best + [n]
         return memo[n]
 
@@ -232,8 +248,6 @@ def analyse(g, root, closers, notes, default_branch=None):
         c = chain(n)
         if len(c) > len(critical):
             critical = c
-    for a, b in sorted(cycles):
-        warnings.append(f"blocked-by cycle between {a} and {b}; critical path ignores that edge")
 
     # What leaf counts hide.
     landing = sorted(n for n, v in g.items() if v["kids"] and v["state"] == "open"
@@ -251,21 +265,29 @@ def analyse(g, root, closers, notes, default_branch=None):
         manual_close.append({"issue": b, "gates": gated, "open_below": below,
                              # due: nothing left below it, or everything left is already in flight
                              "due": all(status[l] == "flight" for l in below)})
-    # One line per non-default base and one for drafts, so a feature-branch workflow reads as one fact.
+    # Count a PR once even when it closes several leaves or their parent.
+    by_pr = {}
+    for n in sorted(closers.keys() & g.keys()):
+        if g[n]["state"] == "open":
+            for pr in closers[n]:
+                _, issues = by_pr.setdefault(pr["number"], (pr, []))
+                issues.append(n)
+
     by_base, drafts = {}, []
-    for n in open_leaves:
-        for pr in closers.get(n, []):
-            if default_branch and pr["base"] != default_branch:
-                by_base.setdefault(pr["base"], []).append(f"#{pr['number']} ({n})")
-            if pr["draft"]:
-                drafts.append(f"#{pr['number']} ({n})")
-    pr_hazards = [f"{'PR' if len(v) == 1 else str(len(v)) + ' PRs'} target {base}, not {default_branch}; "
+    for number, (pr, issues) in by_pr.items():
+        label = f"#{number} ({', '.join(issues)})"
+        if default_branch and pr["base"] != default_branch:
+            by_base.setdefault(pr["base"], []).append(label)
+        if pr["draft"]:
+            drafts.append(label)
+    pr_hazards = [f"{'PR targets' if len(v) == 1 else str(len(v)) + ' PRs target'} {base}, not {default_branch}; "
                   f"GitHub auto-closes issues only from merges into the default branch: {', '.join(v)}"
                   for base, v in sorted(by_base.items())]
     if drafts:
         pr_hazards.append(f"{'PR' if len(drafts) == 1 else str(len(drafts)) + ' PRs'} still draft: {', '.join(drafts)}")
     for n in sorted(n for n in closers if n in g and g[n]["kids"] and g[n]["state"] == "open"):
-        pr_hazards.append(f"PR {', '.join('#' + str(p['number']) for p in closers[n])} closes parent {n} (landing PR)")
+        numbers = ", ".join(f"#{p['number']}" for p in closers[n])
+        pr_hazards.append(f"Parent {n} is linked to landing work in {numbers}")
 
     def row(f):
         L = list(dict.fromkeys(leaves(f)))

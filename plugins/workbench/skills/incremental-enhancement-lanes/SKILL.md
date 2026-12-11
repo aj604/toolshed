@@ -12,7 +12,7 @@ at once, each one deepened over a fixed number of rounds, delivered as stacks
 they can review lane by lane and accept or drop whole.
 
 ```
-<default branch>
+<stack base>
  ├── lane/cli-ergonomics/r1 ──→ r2 ──→ r3     PR #101 ← #104 ← #109
  ├── lane/test-harness/r1 ────→ r2 ──→ r3     PR #102 ← #106 ← #110
  └── lane/error-paths/r1 ─────→ r2            PR #103 ← #107   (lane closed early)
@@ -43,11 +43,8 @@ one line."
 The pull is strongest right after a reviewer reports a one-line fix. Send it back
 to the implementer anyway — it still has the worktree and the reasoning.
 
-**The one carve-out: preserving work is not authoring it.** If an implementer stalls or dies
-holding uncommitted changes, committing them verbatim on its lane branch and pushing is loop
-maintenance — you write no code, change no line, and decide nothing about the increment. Label the
-commit as unreviewed and undescribed, and hand it to a fresh agent to evaluate. Losing hours of an
-agent's work to protect the letter of this rule serves nobody.
+If an implementer leaves unfinished work, preserve its worktree locally.
+Hand the changes to a replacement for inspection before anything is pushed.
 
 ## Step 1 — Preflight
 
@@ -58,7 +55,9 @@ git -C . remote get-url origin      # what repo am I actually in?
 gh repo view --json defaultBranchRef -q .defaultBranchRef.name  # resolve the default branch
 ```
 
-Record the resolved default branch and pass it in every round-1 brief and stack-maintenance recipe.
+Use the repository default as the **stack base** unless the user specifies a
+different branch. Verify that branch on origin and record it in the lane charter.
+Pass it in every round-1 brief and stack-maintenance recipe.
 
 `isolation: "worktree"` branches the repo *you* are running in. If that isn't the
 target repo, clone it and run from the clone — otherwise every implementer in
@@ -90,7 +89,7 @@ exists.
 **Then partition by surface, not by theme.** This is the part that goes wrong.
 "Performance", "error handling", and "observability" sound like three separate
 lanes, and all three will edit the same hot module on round 1. Nothing merges
-during this run, so all N stacks sit open against the default branch at once — two lanes
+during this run, so all N stacks sit open against the stack base at once — two lanes
 touching the same file hands the user a conflict pile and makes the second stack
 unacceptable as a whole, which is exactly the outcome stacking was meant to
 prevent.
@@ -101,10 +100,11 @@ Shared low-level files — a common types module, a config schema, a lockfile �
 belong to at most one lane, and it's usually cleaner to declare them **unowned
 and off-limits to everyone** than to give one lane a veto over the others.
 
-A lane charter is four things:
+Record the stack base alongside each lane’s scope.
 
 ```
 SLUG:        cli-ergonomics                  # branch-safe, used in branch names
+STACK BASE:  release/next                    # verified round-1 target on origin
 THEME:       what "better" means here, in a sentence or two
 OWNS:        src/cli/**, tests/cli/**        # the only paths it may edit
 OFF-LIMITS:  src/core/types.ts, package-lock.json, anything outside OWNS
@@ -154,7 +154,7 @@ Two things worth saying out loud when you propose it:
 For each lane independently, until it hits the round budget or closes:
 
 1. **Dispatch** a fresh implementer for round *r*, based on the lane's current
-   tip branch (the resolved default branch for r=1).
+   tip branch (the stack base for r=1).
 2. **Wait.** Background agents notify you; you don't poll.
 3. **Review** the PR it opened (Step 4).
 4. **Close the round** — on `PASS`, that branch becomes the lane's tip, the PR
@@ -340,12 +340,24 @@ is not evidence.
 
 - **You get compacted mid-run.** The repo is your state, not your memory.
   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/incremental-enhancement-lanes/scripts/lanes.py" --repo OWNER/REPO` reconstructs every lane
-  from branch names and open PRs: rounds, bases, tips, and any broken chain.
-  Rebuild the table from that and continue.
-- **A round's PR targets the wrong base.** The stack is broken and the diffs will
-  read as duplicates of each other. Retarget it (`gh pr edit <pr> --base
-  lane/<slug>/r<n-1>`) rather than letting a reviewer read a diff containing three
-  rounds of work.
+  from remote branches and same-repository PRs, including merged and closed rounds.
+  Pass `--base <stack-base>` from the charter on every recovery check. Without it
+  the helper uses the current repository default. If stacks have different bases,
+  run once per lane with `--lane <slug> --base <stack-base>`. Confirm the agreed
+  base before retargeting any PR.
+  Match the results to the agreed charters and round budgets. `next_round` and
+  `next_base` describe the stack only. Resolve problems in that lane and confirm
+  review and CI against the current tip before advancing. If review evidence is
+  missing, resume Step 4 on the existing PR.
+- **Multiple open PRs share a round branch.** The helper lists their numbers
+  and bases in `open_prs` and leaves `pr` null. Pause that lane. Compare the
+  candidates’ diffs and bases with the charter and ledger. Confirm the intended
+  PR with the user if unclear. Resolve the ambiguity before dispatching another
+  round or retargeting a PR, then rerun the helper.
+- **A round's PR targets the wrong base.** Check its `expected_base` in
+  `lanes.py --json` against the live stack. Retarget the open PR with
+  `gh pr edit <pr> --repo OWNER/REPO --base <expected_base>` and verify
+  the diff. A merged parent can change the expected base.
 - **An implementer dies or returns nothing.** Its `Agent` result is null. Don't
   read its transcript — the `.output` file is a symlink to the full JSONL and will
   flood your context. Check whether a branch or draft PR survived, then
@@ -358,20 +370,16 @@ is not evidence.
   git -C <worktree> diff --stat <lane-tip>      # how much, and in which files?
   stat -f "%Sm %N" -t "%H:%M:%S" <worktree>/<owned-paths>/*   # when did files last change?
   ```
-  Stale mtimes plus a running agent means stalled, not working. Message it once with a concrete,
-  ordered instruction naming what you found on disk — that alone sometimes lands it. If nothing
-  changes: commit its work verbatim (tracked files only; leave scratch directories untracked),
-  push the lane branch, `TaskStop` it, and dispatch a fresh agent with the inheritance and
-  **explicit permission to discard it**. Tell that agent the previous author's judgement is not
-  evidence — a long silent run may mean excellent work or a lost agent, and it is the first to
-  actually look. A rejected inheritance is a real answer.
+  File timestamps alone miss long tests and builds. Ask the agent for its
+  current operation and last result. If it's stuck, confirm it has stopped
+  before handing off. Give the replacement the worktree path, base SHA and
+  charter. Have it inspect tracked and untracked files, recover relevant work
+  in its own worktree, and verify the round before pushing.
 - **A lane edits outside its OWNS paths.** Caught by review; send it back. If it's
   already in a merged-into-tip round, say so explicitly in the final report — the
   user needs to know which two stacks now conflict before they start merging.
-- **The user merges a mid-stack PR while the run is going.** GitHub retargets the
-  child PR onto the merged PR's base. Confirm the lane's remaining rounds still
-  chain correctly and rebase the tip if not; `references/stacking.md` has the
-  recipes.
+- **The user merges a mid-stack PR.** Check the child's actual base and diff.
+  Follow `references/stacking.md` to retarget it and restack affected descendants.
 - **Two lanes propose the same idea.** They're both reading the same trend line.
   Give the second one the first's declared increment in its brief and let it pick
   again — that's a charter overlap you drew, not an agent failure.

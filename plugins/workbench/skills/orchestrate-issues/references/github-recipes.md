@@ -10,8 +10,8 @@ which is the wrong one exactly when it matters most.
 This is the graph. GitHub models it as first-class `blocked_by` / `blocking`
 edges, visible in the UI, and that's what `scripts/frontier.py` reads.
 
-**The summary on any issue** — the live gate. `blocked_by` counts only *open*
-blockers, so it drops to 0 the moment the last blocker closes:
+**The summary on any issue.** `blocked_by` counts open blockers and can lag
+after a state change. Check all pages of live edges when it looks stale.
 
 ```bash
 gh api repos/OWNER/REPO/issues/<n> --jq .issue_dependencies_summary
@@ -21,8 +21,8 @@ gh api repos/OWNER/REPO/issues/<n> --jq .issue_dependencies_summary
 **The edges themselves:**
 
 ```bash
-gh api repos/OWNER/REPO/issues/<n>/dependencies/blocked_by --jq '[.[]|{number,state,title}]'
-gh api repos/OWNER/REPO/issues/<n>/dependencies/blocking   --jq '[.[]|{number,state,title}]'
+gh api repos/OWNER/REPO/issues/<n>/dependencies/blocked_by --paginate --jq '[.[]|{number,state,title}]'
+gh api repos/OWNER/REPO/issues/<n>/dependencies/blocking   --paginate --jq '[.[]|{number,state,title}]'
 ```
 
 **Adding an edge** (this skill consumes the graph rather than authoring it — but
@@ -72,16 +72,15 @@ parent's existing downstream edges.
 
 ### If native dependencies aren't available
 
-Older GitHub Enterprise, or the feature disabled. `frontier.py` warns when no
-issue carries an `issue_dependencies_summary` — and that warning is load-bearing,
-because without the summary every issue looks unblocked and the loop would
-dispatch the entire graph at once against foundations that don't exist yet.
+When an issue lacks a dependency total, `frontier.py` reads its live blocker
+list. If no issue has a summary, confirm that native dependencies are available
+before dispatching, even if the lists are empty. If a lookup fails, the scan
+exits without a frontier. Retry transient failures before dispatching.
 
-Fallback: `Blocked by: #3, #4` as the first line of the issue body. `frontier.py`
-already parses this and reports it as `unlinked_prose_blockers`. Treating it as a
-real gate means computing readiness yourself — every referenced issue closed —
-and you should tell the user you're running on the prose fallback, because it's
-only as good as the discipline that wrote it.
+If native dependencies are unavailable, check each issue body directly for
+`Blocked by: #3, #4` on the first line. Tell the user about this fallback and
+verify every referenced issue is closed before treating the issue as ready.
+A successful scan also reports prose-only references as `unlinked_prose_blockers`.
 
 ## Claiming and releasing
 
