@@ -73,7 +73,7 @@ def collect_scope(repo: str, args: argparse.Namespace) -> list[dict]:
             ]
         ) or []
     else:
-        numbers = [n.strip() for n in args.issues.split(",") if n.strip()]
+        numbers = dict.fromkeys(n.strip() for n in args.issues.split(",") if n.strip())
         items = [gh(["api", f"repos/{repo}/issues/{n}"]) for n in numbers]
     return expand_splits(repo, [i for i in items if i and is_issue(i)])
 

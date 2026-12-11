@@ -37,6 +37,25 @@ class FrontierTests(unittest.TestCase):
             self.assertEqual(frontier.main(), 0)
         return json.loads(self.out.getvalue())
 
+    def test_repeated_issue_numbers_dispatch_once(self):
+        reads = []
+
+        def gh(cmd):
+            if cmd[0] == "pr":
+                return []
+            number = int(cmd[1].split("/")[-1])
+            reads.append(number)
+            return dict(number=number, title=str(number), state="open", html_url="url",
+                        issue_dependencies_summary=dict(total_blocked_by=0, blocked_by=0))
+
+        argv = ["frontier.py", "--repo", "o/r", "--issues", "42,7, 42 ", "--json"]
+        with patch.object(sys, "argv", argv), patch.object(frontier, "gh", gh), \
+             contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(frontier.main(), 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual([n["number"] for n in result["ready"]], [7, 42])
+        self.assertEqual(reads, [42, 7])
+
     def test_missing_total_requires_live_edges_before_dispatch(self):
         first = dict(number=1, title="First", state="open", html_url="url",
                      issue_dependencies_summary=dict(total_blocked_by=0, blocked_by=0))
