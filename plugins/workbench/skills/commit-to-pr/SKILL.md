@@ -13,6 +13,14 @@ Arguments: `[commit-message]` (use verbatim as the subject), `[base-branch]` (de
 
 ## 1. Survey
 
+Run this read-only check first in the worktree being shipped:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/skills/commit-to-pr/scripts/preflight.sh"
+```
+
+On any nonzero exit, stop before changing branches, staging, committing, pushing or touching a PR. Report the error and use `git status` to explain any pending operation or conflicts. Leave recovery to the user, even if all conflicts are staged or only a push remains. Resume with a fresh survey once the operation is finished.
+
 ```bash
 git status --porcelain=v1 --branch
 git diff --stat; git diff --staged --stat
