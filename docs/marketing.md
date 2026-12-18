@@ -9,10 +9,10 @@ agent sessions and losing track of the resulting branches and PRs.
 
 **Tagline:** Put your coding agents to work.
 
-**One sentence:** Six Claude Code skills for turning repo work into pull
+**One sentence:** Seven Claude Code skills for turning repo work into pull
 requests and keeping track of what shipped.
 
-**GitHub About:** Workbench: six Claude Code skills to ship improvements,
+**GitHub About:** Workbench: seven Claude Code skills to ship improvements,
 orchestrate GitHub issues, build parallel PR stacks, open PRs, chart issue-graph
 progress, and catch up on what shipped.
 

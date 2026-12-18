@@ -4,7 +4,7 @@
 
 **Put your coding agents to work.**
 
-Workbench bundles six skills for choosing useful work, coordinating agents,
+Workbench bundles seven skills for choosing useful work, coordinating agents,
 opening pull requests, and catching up on what shipped.
 
 ## Install
@@ -92,6 +92,30 @@ you want agents to discover improvements inside bounded areas.
 
 [Skill instructions](skills/incremental-enhancement-lanes/SKILL.md)
 
+## Climb a feature branch round by round
+
+```text
+/workbench:hillclimb
+Hillclimb the error messages and the test suite. 8 rounds. PR each round into a
+feature branch and merge it on green CI.
+```
+
+Give a round count and a direction, then walk away. Each round a fresh agent
+picks the next most useful improvement, proves it, and opens a PR into a
+feature branch; the orchestrator reviews it and merges it on green CI, removes
+the round's worktree, and dispatches the next. Up to three rounds run at once
+on disjoint files. At the end you get one PR from the feature branch into the
+default branch, plus a ledger of every round.
+
+A repo can keep a profile at `.claude/hillclimb.md` with its themes, baseline,
+proof rules and lessons from past runs. Without one, the skill derives themes
+from your prompt and offers to write the profile at the end.
+
+Use lanes when you want each area's work left open for review; use hillclimb
+when you want one branch that is green and ready to land.
+
+[Skill instructions](skills/hillclimb/SKILL.md)
+
 ## See how much of an issue graph is left
 
 ```text
@@ -162,7 +186,7 @@ Python helpers and two shell scripts. They use git, `gh` and Claude Code's agent
 | `commit-to-pr/scripts/preflight.sh` | Detects unfinished Git operations and unresolved conflicts |
 | `commit-to-pr/scripts/verify-head.sh` | Checks the live push destination before publishing PR details |
 | `orchestrate-issues/scripts/frontier.py` | Reads issue dependencies and classifies ready, in-flight, blocked, and completed work |
-| `orchestrate-issues/scripts/prune_worktrees.py` | Removes subagent worktrees whose lanes merged or closed, once they hold nothing GitHub lacks, with any Cargo build directory each kept outside itself |
+| `orchestrate-issues/scripts/prune_worktrees.py` | Removes subagent worktrees whose lanes merged or closed, once they hold nothing GitHub lacks, with any Cargo build directory each kept outside itself; `--path` names exact worktrees |
 | `incremental-enhancement-lanes/scripts/lanes.py` | Reconstructs branches, PRs, and stack bases for resume and verification |
 | `issue-progress/scripts/issue_progress.py` | Fetches an issue graph and computes progress, the critical path, and what each open issue unblocks |
 | `pm-status/scripts/gather.py` | Collects git, GitHub, and local-session facts and compares issue frontiers between runs |

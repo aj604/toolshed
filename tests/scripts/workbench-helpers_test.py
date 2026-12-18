@@ -810,6 +810,79 @@ print(json.dumps({"target_directory": os.path.join(os.getcwd(), "target"),
         for path in (opened, unrelated, claude_wt):
             self.assertTrue(path.is_dir())
 
+    def test_path_selects_exactly_the_named_worktree(self):
+        # A hillclimb: rounds squash-merge into a feature branch. The orchestrator sits detached
+        # at the feature tip, and the next round branched from it, so both hold round 1's change.
+        ext = self.root / "t3-worktrees"
+        r1 = self.worktree("t3-r1", "hc-r1", base_dir=ext)
+        sha = self.commit(r1, "round one\n")
+        self.git("-C", r1, "push", "-q", "origin", "hc-r1")
+        self.git("-C", self.origin, "branch", "feature", sha)
+        self.pr(40, sha, "hc-r1", "MERGED", base="main")
+        self.git("-C", self.repo, "fetch", "-q", "origin")
+        orch = self.root / "t3-worktrees/t3-orch"
+        self.git("-C", self.repo, "worktree", "add", "-q", "--detach", orch, "origin/feature")
+        r2 = self.worktree("t3-r2", "hc-r2", start="origin/feature", base_dir=ext)
+        sha = self.commit(r2, "round two\n")
+        self.git("-C", r2, "push", "-q", "origin", "hc-r2")
+        self.pr(41, sha, "hc-r2", "OPEN", base="feature")
+
+        got = self.prune("--path", r1, "--apply", "--idle", "0")
+        self.assertEqual(set(got), {"t3-r1"}, "--path ignores every other worktree")
+        self.assertEqual(got["t3-r1"]["action"], "removed", got["t3-r1"])
+        self.assertFalse(r1.exists())
+        self.assertTrue(orch.is_dir() and r2.is_dir())
+
+        # A throwaway "before" checkout on the default branch skips the idle wait when named.
+        before = self.root / "t3-worktrees/base-r1"
+        self.git("-C", self.repo, "worktree", "add", "-q", "--detach", before, "origin/main")
+        self.assertEqual(self.prune("--path", before, "--apply")["base-r1"]["action"], "removed")
+        self.assertFalse(before.exists())
+
+        # The named worktree still has to pass the safety checks.
+        (r2 / "app.txt").write_text("wip\n")
+        self.assertEqual(self.prune("--path", r2, "--apply")["t3-r2"]["action"], "keep")
+        self.assertTrue(r2.is_dir())
+
+        for bad in (self.repo, self.root / "nowhere"):
+            with self.subTest(path=bad):
+                res = self.run_prune("--path", bad, "--apply")
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("not a linked worktree", res.stderr)
+        self.assertTrue(self.repo.is_dir() and orch.is_dir())
+
+    def test_path_removes_squash_tip_checkout_and_nested_worktrees_deepest_first(self):
+        # A two-commit round squash-merged into a feature branch. Its "before" checkout sits at
+        # the squash commit, which no PR head contains and no patch-id matches.
+        rnd = self.worktree("t3-r1", "hc-r1", base_dir=self.root / "wt")
+        self.commit(rnd, "one\n")
+        sha = self.commit(rnd, "one, fixed\n")
+        self.git("-C", rnd, "push", "-q", "origin", "hc-r1")
+        self.git("-C", self.origin, "branch", "feature", "main")
+        self.pr(50, sha, "hc-r1", "MERGED", base="feature")
+        squash = self.root / "squash"
+        self.git("-C", self.repo, "fetch", "-q", "origin")
+        self.git("-C", self.repo, "worktree", "add", "-q", "--detach", squash, "origin/feature")
+        (squash / "app.txt").write_text("one, fixed\n")
+        self.git("-C", squash, "commit", "-qam", "round 1 (squash)")
+        self.git("-C", squash, "push", "-q", "origin", "HEAD:feature")
+        self.git("-C", self.repo, "worktree", "remove", squash)
+        self.git("-C", self.repo, "fetch", "-q", "origin")
+        # The round nested its "before" checkout inside its own worktree.
+        (self.repo / ".git/info/exclude").write_text(".claude/\n")
+        child = rnd / ".claude/worktrees/base-r1"
+        self.git("-C", self.repo, "worktree", "add", "-q", "--detach", child, "origin/feature")
+        builds = self.root / "builds"
+        for name in ("t3-r1", "base-r1"):
+            (builds / name / "debug").mkdir(parents=True)
+
+        got = self.prune("--path", rnd, "--path", child, "--apply")
+        self.assertEqual(got["base-r1"]["action"], "removed", got["base-r1"])
+        self.assertEqual(got["t3-r1"]["action"], "removed", got["t3-r1"])
+        self.assertFalse(rnd.exists())
+        for name in ("t3-r1", "base-r1"):
+            self.assertFalse((builds / name).exists(), f"{name}'s build dir is orphaned")
+
     def test_refuses_worktree_dir_at_or_above_repo_root(self):
         merged = self.worktree("agent-merged", "guard-1")
         sha = self.commit(merged, "guard one\n")
