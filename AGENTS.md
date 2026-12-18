@@ -1,7 +1,7 @@
 # AGENTS.md
 
-This repo builds **Workbench**, a Claude Code plugin with six skills for autonomous
-improvements, GitHub issue orchestration, parallel enhancement lanes, pull requests,
+This repo builds **Workbench**, a Claude Code plugin with seven skills for autonomous
+improvements, GitHub issue orchestration, parallel enhancement lanes, hillclimbs, pull requests,
 issue-graph progress, and project status. `toolshed` is its marketplace name; preserve the install coordinates
 `aj604/toolshed` and `workbench@toolshed` when editing public copy.
 
@@ -35,6 +35,8 @@ compaction or resume, points an `orchestrate-issues` run back at its `SKILL.md`.
 - `tests/baselines/issue-progress/` — `evals.json` for `issue-progress`. Like pm-status's, its
   evals run against a private repo, so per-run reports stay out. `tests/scripts/issue-progress_test.py`
   covers the script's analysis offline (`python3 tests/scripts/issue-progress_test.py`); not run by CI.
+- `tests/baselines/hillclimb/` — dry-run `evals.json` for `hillclimb`: the agent writes the actions it
+  would take from a mid-run state, executing nothing. Per-run outputs stay out.
 - `tests/baselines/pm-status/` — `evals.json` for `pm-status` plus benchmark summaries. The evals
   run against private repos, so per-run reports stay out of this public repo.
 - `.github/workflows/` — `ci.yml` (version guard, script compile, `claude plugin validate .`),

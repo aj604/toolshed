@@ -1,6 +1,6 @@
 ---
 name: incremental-enhancement-lanes
-description: Use when the user requests agents to improve several distinct areas in parallel over a fixed number of rounds, with a stack of PRs per lane left open for human review. For an existing issue dependency graph use workbench:orchestrate-issues; for one autonomous improvement use workbench:enhance.
+description: Use when the user requests agents to improve several distinct areas in parallel over a fixed number of rounds, with a stack of PRs per lane left open for human review. For an existing issue dependency graph use workbench:orchestrate-issues; for rounds that each merge into one feature branch on green CI use workbench:hillclimb; for one autonomous improvement use workbench:enhance.
 ---
 
 # Incremental enhancement lanes

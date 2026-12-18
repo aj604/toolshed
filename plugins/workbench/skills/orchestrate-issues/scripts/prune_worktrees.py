@@ -5,7 +5,10 @@ By default, only touches worktrees Claude Code created for subagents
 (`<repo>/.claude/worktrees/agent-*`). For other harnesses, pass `--worktree-dir`
 (relative to the repo root or an absolute path; refuses the repo root or any
 ancestor) and `--prefix` (default `agent-`; pass `""` when every directory inside
-a dedicated `--worktree-dir` is agent-managed).
+a dedicated `--worktree-dir` is agent-managed). `--path` names worktrees
+outright, wherever they live, when the caller recorded which ones a finished
+unit of work used. `--pr` can't do that on a staging branch: a worktree sitting
+at its tip holds every PR merged there.
 One is removed when all of these hold:
 
   - it has no modified, staged, or untracked files. Leftover comment notes at its
@@ -32,6 +35,7 @@ Dry run unless --apply. Usage:
   prune_worktrees.py --apply                            # remove it
   prune_worktrees.py --apply --pr 138                   # only worktrees whose HEAD is in PR #138
   prune_worktrees.py --worktree-dir /path/wt --prefix "" # non-Claude harness worktree dir
+  prune_worktrees.py --apply --path /path/wt/round-3    # exactly this worktree, if it passes the checks
   prune_worktrees.py --json
 """
 import argparse
@@ -131,6 +135,8 @@ def main():
                     help="directory holding agent worktrees, relative to repo root or absolute (default: .claude/worktrees)")
     ap.add_argument("--prefix", default="agent-",
                     help="required basename prefix for managed worktrees inside --worktree-dir (default: agent-; use '' for all)")
+    ap.add_argument("--path", action="append", default=[], metavar="WORKTREE",
+                    help="only this linked worktree, wherever it lives (repeatable); replaces --worktree-dir and --prefix")
     args = ap.parse_args()
 
     common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=args.repo)
@@ -142,6 +148,11 @@ def main():
     if agent_dir == repo_root or agent_dir in repo_root.parents:
         sys.exit(f"refusing --worktree-dir {args.worktree_dir!r}: resolves to repo root or an ancestor ({agent_dir})")
     default = (run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd=root) or "origin/main")
+    named = {Path(os.path.realpath(p)) for p in args.path}
+    if named:
+        linked = {Path(os.path.realpath(t["worktree"])) for t in worktrees(root)} - {repo_root}
+        for p in sorted(named - linked):
+            sys.exit(f"refusing --path {p}: not a linked worktree of {repo_root}")
 
     # PR heads under a private namespace: GitHub creates some of them itself (`gh pr update-branch`),
     # so they may not be local, and its commit->PR lookup forgets squash-merged branches.
@@ -193,14 +204,18 @@ def main():
         for t in trees:
             path = t["worktree"]
             real_path = Path(os.path.realpath(path))
-            try:
-                rel = real_path.relative_to(agent_dir)
-            except ValueError:
-                continue
-            if rel == Path("."):
-                continue
-            if args.prefix and not os.path.basename(path).startswith(args.prefix):
-                continue
+            if named:
+                if real_path not in named:
+                    continue
+            else:
+                try:
+                    rel = real_path.relative_to(agent_dir)
+                except ValueError:
+                    continue
+                if rel == Path("."):
+                    continue
+                if args.prefix and not os.path.basename(path).startswith(args.prefix):
+                    continue
             branch = (t.get("branch") or "").removeprefix("refs/heads/") or None
             r = {"path": path, "branch": branch, "head": t.get("HEAD"), "prs": [], "notes": []}
             results.append(r)
@@ -246,14 +261,21 @@ def main():
                     keep("commits that never reached GitHub")
                     continue
                 if not r["prs"]:
-                    keep("pushed, but in no PR")
-                    continue
+                    # A named throwaway checkout of a remote branch (a "before" tree at a staging
+                    # branch's squash tip) holds nothing that branch lacks.
+                    tips = run(["git", "for-each-ref", "--contains", sha, "--format=%(refname:short)",
+                                "refs/remotes/origin/"], cwd=root) if named else None
+                    tips = [t for t in (tips or "").split() if t not in ("origin", "origin/HEAD")]
+                    if not tips:
+                        keep("pushed, but in no PR")
+                        continue
+                    r["on_branch"] = tips[0]
                 # Work merged anywhere has landed, even if a staging branch holding it has an open PR.
                 still_open = [n for n in r["prs"] if n in open_prs]
                 if still_open and not merged & set(r["prs"]):
                     keep("PR still open: " + ", ".join(f"#{n}" for n in still_open))
                     continue
-            else:
+            elif not named:  # a caller naming a worktree knows its agent finished
                 idle = idle_minutes(path)
                 if idle is None or idle < args.idle:
                     keep(f"only on {default}, touched {int(idle or 0)} min ago (an agent may be starting)")
@@ -263,11 +285,13 @@ def main():
                 keep("a process is running inside it")
                 continue
             r.update(action="remove", reason=("on " + default) if on_default else
+                     ("on " + r["on_branch"]) if r.get("on_branch") else
                      "PR " + ", ".join(f"#{n}" for n in r["prs"] if n not in open_prs) + " merged or closed")
 
         if args.apply:
             shared = None
-            for r in results:
+            # Deepest first: removing a worktree that holds another orphans the inner one's build dir.
+            for r in sorted(results, key=lambda r: -len(Path(r["path"]).parts)):
                 if r["action"] != "remove":
                     continue
                 # Ask Cargo before the checkout is gone. A directory inside the worktree goes

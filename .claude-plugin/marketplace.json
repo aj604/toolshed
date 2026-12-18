@@ -1,6 +1,6 @@
 {
   "name": "toolshed",
-  "description": "Workbench bundles six Claude Code skills for shipping improvements, coordinating agents, opening pull requests, tracking issue progress, and catching up on what shipped.",
+  "description": "Workbench bundles seven Claude Code skills for shipping improvements, coordinating agents, running hillclimbs, opening pull requests, tracking issue progress, and catching up on what shipped.",
   "owner": {
     "name": "Avery Jones",
     "email": "avery.jones.nyc@gmail.com"

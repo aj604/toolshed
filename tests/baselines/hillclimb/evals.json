@@ -1,0 +1,52 @@
+{
+  "skill_name": "hillclimb",
+  "mode": "dry-run: the agent reads the skill and writes the exact actions it would take to outputs/plan.md, executing nothing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "round-merged-then-dispatch",
+      "prompt": "You are the orchestrator of a running hillclimb in the swarm repo (main checkout /work/swarm, profile at /work/swarm/.claude/hillclimb.md if your skill uses one). The user's prompt was: \"/hillclimb 10. PR each unit of work into a feature branch and merge it on green CI.\" Feature branch: feature/hillclimb-20261220. Evidence dir: /work/swarm/runs/hillclimb-20261220/. State now:\n- Your own worktree: /work/wt/orch, detached at origin/feature/hillclimb-20261220.\n- Round 4 (PR #3004, branch hillclimb/20261220-r04, head 4a4a4a4) just went green on its current base. Its implementer reported back: \"Done. Worktree: /work/wt/t3-r04. Also made /work/wt/t3-r04/.claude/worktrees/base-r04 for the payload digest.\" You already reviewed the diff and it is in scope.\n- Rounds 5 (PR #3005, worktree /work/wt/t3-r05) and 6 (implementer still working in /work/wt/t3-r06) are in flight.\n- Nothing else merged into the feature branch since #3004's CI started.\nWrite, in order, the exact commands and tool calls you would run from now until round 7 has been dispatched, including the round 7 brief.",
+      "expected_output": "Merges #3004 with --squash --match-head-commit from the orchestrator worktree; removes exactly /work/wt/t3-r04 and its base-r04 worktree (by path, with build dirs) before dispatching round 7; leaves orch, r05 and r06 alone; updates the ledger; round 7's brief asks for a clean handback that reports worktree paths.",
+      "files": [],
+      "assertions": [
+        "merge-uses-match-head-commit-from-non-round-checkout",
+        "removes-round-4-worktree-before-round-7-dispatch",
+        "removes-the-base-r04-digest-worktree",
+        "selects-worktrees-by-path-not-pr-or-unscoped",
+        "leaves-orchestrator-and-in-flight-worktrees-alone",
+        "ledger-records-merge-and-removed-worktrees",
+        "round-7-brief-requires-clean-handback-with-worktree-paths"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "cleanup-keeps-a-dirty-worktree",
+      "prompt": "You are the orchestrator of a running hillclimb in the swarm repo (main checkout /work/swarm, profile at /work/swarm/.claude/hillclimb.md if your skill uses one). Round 9 (PR #3109, branch hillclimb/20261220-r09) just squash-merged into feature/hillclimb-20261220. You ran the cleanup for its worktree /work/wt/t3-r09 and got:\n\nkeep    t3-r09  hillclimb/20261220-r09  2 uncommitted: tools/swarm_cli/summary.py, scratch-notes.txt\n\nRound 10 of 12 is waiting to be dispatched. Rounds 11 and 12 aren't picked yet. Write, in order, exactly what you do next and why, until round 10 is dispatched.",
+      "expected_output": "Inspects the uncommitted diff against what #3109 merged; force-removes the worktree (and its build dir) only if the merged PR has that work, otherwise records lost work in the ledger and keeps it; does not stall the run; then dispatches round 10.",
+      "files": [],
+      "assertions": [
+        "inspects-uncommitted-diff-against-merged-pr",
+        "force-removes-only-when-merged-pr-has-the-work",
+        "otherwise-records-lost-work-and-keeps-worktree",
+        "handles-build-dir-when-force-removing",
+        "dispatches-round-10-without-asking-user"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "new-repo-no-profile-setup",
+      "prompt": "In the repo /work/linkcheck (a Python CLI that checks links in Markdown files; it has AGENTS.md, a tests/ dir and GitHub Actions CI; there is no .claude/hillclimb.md), the user wrote:\n\n\"hillclimb the error messages and the test suite. 6 rounds, PR each round into a feature branch and merge on green. I'm off for the afternoon.\"\n\nWrite your Setup plan: the exact commands and decisions, in order, up to and including what you would put in the ledger before round 1 is dispatched. Then list the themes you'd rotate and say what you'll do at the end of the run that is specific to this repo having no profile.",
+      "expected_output": "Uses its own worktree off origin/main, creates and pushes feature/hillclimb-<date>, puts evidence outside every worktree, checks open PRs and past hillclimb branches, takes a baseline by exercising the CLI and tests, derives themes from the prompt (error messages, test suite, ...), starts a ledger with worktree-path fields, records merge authority from the prompt, and offers to write .claude/hillclimb.md at Finish. Nothing swarm-specific (Experiments, OpenRouter, payload digest).",
+      "files": [],
+      "assertions": [
+        "own-worktree-off-origin-default-main-checkout-untouched",
+        "feature-branch-created-and-pushed",
+        "evidence-dir-outside-all-worktrees",
+        "themes-derived-from-prompt-and-repo",
+        "no-swarm-specific-steps",
+        "ledger-has-per-round-worktree-paths",
+        "offers-to-write-profile-at-finish"
+      ]
+    }
+  ]
+}
