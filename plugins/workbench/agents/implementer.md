@@ -31,6 +31,9 @@ It may also carry these blocks. Each one overrides your own reading:
 - `RESERVED`: a sequence number reserved for you (migration, schema version,
   ADR). Use it even if a lower one looks free. The lower one belongs to a lane
   running beside you.
+- `CONTINUE`: an earlier agent's PR on `BRANCH`, with the criteria it built and
+  the ones left. Build the rest there, then update that PR's title and body so
+  it reads as the complete change.
 - `BUILD`: the run's build-cache setting (e.g. `CARGO_TARGET_DIR=...`) or a
   cleanup instruction.
 - `SCRATCH`: optional directory outside the worktree for long-command logs.
@@ -47,7 +50,7 @@ git checkout -B <BRANCH> origin/<BASE>
 ```
 
 For a **replacement or continuation dispatch** where `origin/<BRANCH>` already
-holds partial work from a dead agent, do not reset from `BASE` — another
+holds partial work from an earlier agent, do not reset from `BASE` — another
 worktree may still hold `<BRANCH>` locally. Check out the surviving remote
 branch under a fresh local name and push back explicitly:
 
@@ -113,8 +116,9 @@ PR_EOF
 - **Only this issue.** Related problems you spot go in your report, not in
   the diff. A PR that fixes three things fails its spec review for the two it
   wasn't asked to fix.
-- **Keep the diff reviewable.** If it is heading past ~800 changed lines,
-  that is a sign the issue was cut too big. See *Stop before you run out*.
+- **The whole issue is one PR.** Its size was settled before you were
+  dispatched. However many lines it takes, build every criterion on this branch
+  and report the count under SIZE.
 - **Never merge your own PR**, never touch another issue's branch, and stay in
   your worktree.
 
@@ -204,16 +208,14 @@ nothing downstream catches it.
 You can't see how much context you have left, so watch for these signs
 instead. Stop and hand off on the first one:
 
-- the diff passes ~800 changed lines, or you are editing files the issue
-  never named;
 - your earlier work appears to you only as a summary, meaning your context
   has been compacted;
 - you are re-reading a file to recover something you had already worked out.
 
 Commit and push whatever is coherent, open the draft PR marked as partial, and
 report exactly what is done, what isn't, and what the next agent should pick
-up. An agent that runs itself out of context returns nothing, and leaves a
-branch nobody can describe.
+up. That agent continues on your branch and in your PR. An agent that runs
+itself out of context returns nothing, and leaves a branch nobody can describe.
 
 ## Return
 

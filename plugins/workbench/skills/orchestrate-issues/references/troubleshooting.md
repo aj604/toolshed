@@ -48,8 +48,8 @@ over red" has nothing to say about this, so here is what it means in practice:
   conversation log is often a symlink to the full JSONL conversation and will
   flood your context. Check whether a branch or draft PR survived, then
   dispatch a fresh agent from that point. If an agent ran out of context rather
-  than erroring, the fix is a smaller job, not a bigger model: split what you
-  asked it for.
+  than erroring, the fix is a smaller job, not a bigger model: ask the next one
+  only for the criteria still unbuilt, on the same branch.
 - **A fixer can't check out the branch.** `fatal: '<branch>' is already used by
   worktree at ...` means the implementer's worktree still holds it and the
   fixer skipped its own `git checkout -B <local> origin/<branch>` step.
@@ -79,9 +79,10 @@ over red" has nothing to say about this, so here is what it means in practice:
   (`git checkout -B <local> origin/<branch>`, pushing to `HEAD:<branch>`), as
   fixers do. Uncommitted work in the old worktree is lost to it; if step 2
   showed any, say where it is. Note the replacement in a comment on the issue.
-  A lane that dies twice the same way is a finding: the job is too big for one
-  agent (split it) or the machine is out of something (see *Every agent fails
-  at once*). Park it rather than dispatching a third.
+  A lane that dies twice the same way is a finding: the machine may be out of
+  something (see *Every agent fails at once*), or the job is too big for one
+  agent. Park it rather than dispatching a third. If neither agent pushed
+  anything, the issue is still unbuilt and can be split.
 - **A node still reads blocked right after you closed its blocker.** GitHub's
   `issue_dependencies_summary` lags the live edge states — sometimes by long
   enough to stall a cycle. `frontier.py` cross-checks the summary against the

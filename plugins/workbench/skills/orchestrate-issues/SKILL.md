@@ -66,14 +66,15 @@ whenever the conversation grows long — long runs drift even without compaction
 
 | Event | Exact next action |
 |---|---|
-| **Ready issue** | Claim (`gh issue edit <n> --add-assignee @me`), check premise/size (split under contract if oversized; apply `needs-human` if human-gated), resolve base branch plus any fence or `RESERVED:` number, and dispatch a fresh `workbench:implementer` in an isolated worktree. |
+| **Ready issue** | Claim (`gh issue edit <n> --add-assignee @me`), check premise/size (a suggested split is yours to take or leave; apply `needs-human` if human-gated), resolve base branch plus any fence or `RESERVED:` number, and dispatch a fresh `workbench:implementer` in an isolated worktree. |
 | **Waiting notice** (agent waiting on its own background work) | Make **0 tool calls** and output at most `waiting`. Not a hand-back — no `frontier.py`, no `gh`, no agent list, no status recap, no message to the agent. |
-| **Implementer hand-back** | If the base moved with a conflict or relevant interface change underneath, dispatch `workbench:rebaser` first; otherwise dispatch a fresh `workbench:spec-reviewer` in a worktree with `--- VERIFY ---` populated from the implementer's claims. |
+| **Implementer hand-back, complete** | Review the PR whole, whatever its SIZE. If the base moved with a conflict or relevant interface change underneath, dispatch `workbench:rebaser` first; otherwise dispatch a fresh `workbench:spec-reviewer` in a worktree with `--- VERIFY ---` populated from the implementer's claims. |
+| **Implementer hand-back, partial** (criteria left unbuilt) | Dispatch a fresh `workbench:implementer` as `impl-<n>-b` (then `-c`, and so on, while each one finishes more criteria) to finish the remaining criteria on the same branch and in the same PR (`CONTINUE:` on its card). Spec review waits for the complete PR. |
 | **Review `CHANGES_REQUIRED`** | If every finding is `FOLLOW-UP`, treat as `PASS` and carry follow-ups to the final report. If `BLOCKING` and within fix budget (or converging with a tests-only remainder for the +1 contract round), dispatch a fresh `workbench:fixer` (add `CATCH UP: <base>` if behind); if past budget and thrashing, park only this lane with `needs-human`. |
 | **Tests-only fix closing test-gaps** | Confirm via `gh api repos/OWNER/REPO/compare/<reviewed-sha>...<head-sha>` that every changed file is a test file; if confirmed, dispatch `workbench:verifier`. If any production file changed, or if the verifier returns `CHANGES_REQUIRED`, dispatch a fresh `workbench:spec-reviewer`. |
 | **Review `PASS`** | Under `auto`: run Step 5's unchained landing sequence (update-branch if behind → `gh pr ready` → background `gh pr checks --watch` → stop & wait → standalone rollup check → standalone `gh pr merge --match-head-commit` → verify/close issue → `prune_worktrees.py --apply --pr <pr>` → re-query `frontier.py`). Under `ask`: mark ready and park. |
 | **Red CI strike 2 on fresh merge commit** | Dispatch read-only `workbench:ci-diagnostic` (never a fixer first). Fix a PR defect or blocking pre-existing flake immediately via a fresh agent; repair a broken gate as its own first-class reviewed node. Never merge over red or bypass. |
-| **Silent lane past threshold** (~90m implementer; ~45m other roles or since last waiting notice) | Check liveness **before** advancing anything: active agent list, worktree mtime/`lsof`, and GitHub. If dead, stop the old task and dispatch a fresh replacement `<name>-b` (after two identical deaths, split or park — do not dispatch a third). |
+| **Silent lane past threshold** (~90m implementer; ~45m other roles or since last waiting notice) | Check liveness **before** advancing anything: active agent list, worktree mtime/`lsof`, and GitHub. If dead, stop the old task and dispatch a fresh replacement `<name>-b` (after two identical deaths, park — do not dispatch a third). |
 | **Graph complete on feature branch** | If the default branch moved, dispatch `workbench:rebaser` at the landing PR; open (or mark ready) one landing PR (integration → default, merge commit, left for the user to merge); run `prune_worktrees.py --apply`; deliver the Step 6 report with the landing PR first. |
 
 ## The one rule: you never implement
@@ -348,15 +349,13 @@ rather than in your memory of having noticed.
 
 This skill consumes a graph; it doesn't author one. If the edges are missing or
 wrong, that's the user's call to fix, not yours to infer. (Filing a split of an
-in-scope issue under the contract's split authority is the one exception — it
+in-scope issue is the one exception — it
 refines a node the user already put in scope.)
 
 **Size-check the whole scope up front.** Premise checks are cheap and read-only,
 so dispatch them for every open in-scope issue now — in parallel, not lazily as
-each one becomes ready. Run lazily, they surface an "oversized" verdict hours
-apart, each one a fresh stop; run up front, every split is known before the
-contract is agreed and the user rules on all of them in one sitting (or grants
-split authority knowing exactly what it covers). A premise check run before its
+each one becomes ready. Run up front, they let you decide any splits before the
+contract is agreed and state them in it. A premise check run before its
 blockers land can miss code that doesn't exist yet; re-run it only if a merge
 touched what its claims are about.
 
@@ -398,7 +397,7 @@ quote it back and don't ask again.
 | Merge method | squash, delete branch | For lane PRs. |
 | Landing | one PR, integration → default, merge commit, user merges | How the finished work reaches the default branch. See *Landing the integration branch* in Step 5. |
 | Fix rounds | 2 | Failed reviews retried this many times, each by a fresh fixer, before the lane parks. A lane that is converging (each round closes real BLOCKING findings, and the remainder is tests-only) may take one more round on your own authority — record it as an orchestrator decision. Past runs asked for that extension every time and got it every time. |
-| Split authority | split and report | When a size check says oversized, you file the split as sub-issues with native dependency edges, following the check's proposed cut, and dispatch the first one. Alternative: `ask`, which parks the lane (not the run) until the user rules. |
+| Splits | your call, default one lane | A size check only suggests. Take the suggestion when it helps (Step 3), leave it otherwise, and don't ask the user either way. Covers issues with nothing built yet. Alternative: `ask`, which parks the lane (not the run) until the user rules. |
 | Judgement calls | apply recommended | Design or contract ambiguities an implementer, reviewer, or you surface mid-run: decide, record as `## ORCHESTRATOR DECISION`, continue. Irreversible or out-of-scope choices still park their lane. |
 | Scope growth | follow-ups filed, not dispatched | New issues created mid-run (by splits, reviews, or the user) — splits of in-scope issues are in scope; anything else is filed and listed in the report unless the user named a cap. |
 | Models | inherit session model | Every role omits `model` and inherits the session's model unless overridden here. See *Choosing a model for each lane*. |
@@ -590,27 +589,36 @@ wrong. Skip the check for an issue that names no specific code, and for split
 children (below). Verifying a parent does not verify its other children. Each
 sub-issue was written separately, and each gets its own chance to be wrong.
 
-**The size verdict matters as much as the claims.** Size means the diff a
-reviewer has to judge, not just what an implementer can hold. Across 337 past
-PRs, first-review pass rate was about 65–70% under 1500 changed lines and 35%
-over it, and 45% of PRs were over it. Big lanes are the largest single driver
-of review rounds. An issue flagged oversized gets split **before** dispatch.
-The alternative is finding out four hours into a lane, from an agent too deep
-in its context to hand off cleanly.
+**A size verdict of `large` is a suggestion to split, and you decide.** No line
+count forces one. Dispatch the issue as one lane unless the split buys
+something:
 
-Under the default split authority, you file the split yourself
-(`references/github-recipes.md`):
+- **Split** when the pieces are independent, so they can be built and merged in
+  any order or side by side, or when the issue is plainly more than one
+  implementer can finish.
+- **One lane** when the pieces are a chain, each building on the last. Splitting
+  a chain adds a review and a wait per link and speeds nothing up.
 
-- sub-issues following the check's proposed cut, each with its share of the
-  parent's acceptance criteria;
+Size does cost review rounds: across 337 past PRs, first-review pass rate was
+about 65–70% under 1500 changed lines and 35% over it. Weigh that; it isn't a
+limit. Either way, give the choice and the reason in the status line.
+
+When you do split, file it yourself (`references/github-recipes.md`):
+
+- sub-issues, each with its share of the parent's acceptance criteria. The
+  check's cut is a starting point: merge or move pieces where that's better;
 - `blocked_by` edges where the cut is serial;
 - a decision comment on the parent.
 
-Past runs waited hours for an approval that always came. A split child
-inherits its parent's premise check; re-check it only if the cut moved it onto
-code the check never read. A verdict the check itself calls *borderline* is
-yours to rule on. Usually, dispatch it as one lane, and let the implementer's
-stop-before-you-run-out rule do its job.
+A split child inherits its parent's premise check; re-check it only if the cut
+moved it onto code the check never read.
+
+**Once code exists, the issue is one lane to the end.** Splitting built work
+pays for it twice: new issues, new branches, and a second review of code that
+was already done. A finished PR that came in over its estimate goes to spec
+review whole. A partial one gets a fresh implementer on the same branch and PR
+until every criterion is met. Neither needs a decision comment or a question to
+the user; give the size in the status line.
 
 **Corrections go on the lane card, marked as corrections**
 (`--- WHERE THE ISSUE IS WRONG ---`). Don't quietly rewrite the issue. The

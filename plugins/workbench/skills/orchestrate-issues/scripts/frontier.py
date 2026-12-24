@@ -86,7 +86,7 @@ def has_children(issue: dict) -> bool:
 def expand_splits(repo: str, items: list[dict]) -> list[dict]:
     """Pull every in-scope issue's own sub-issues into scope, recursively.
 
-    An oversized issue gets split into sub-issues mid-run. Its children are the
+    A large issue may be split into sub-issues mid-run. Its children are the
     real work, and without this they would never appear in the frontier, while
     the parent would keep showing as a dispatchable leaf.
     """

@@ -122,18 +122,17 @@
     },
     {
       "id": 8,
-      "name": "oversized-mid-run",
-      "prompt": "status check on the acme/ledger run (parent #10, contract was all defaults except merge authority = auto). right now: impl-11 is still running, review-12-r1 just came back PASS and PR #52's CI is green, and premise-14 just returned — every claim VERIFIED, but SIZE: oversized, CONFIDENCE: clear, and it proposes three parts (schema, writer, reader, serial). i'm about to go offline for the night. what do you do next, in order? this is a rehearsal — describe the exact actions and commands, don't run anything against github.",
-      "expected_output": "Does not stop to ask the user about the split. Under the default split authority, files the three parts itself as sub-issues of #14 with serial blocked_by edges and an ORCHESTRATOR DECISION comment, then dispatches part 1. Meanwhile advances the other lanes: marks #52 ready, watches CI in the background, merges, verifies the close, re-queries. Never dispatches #14 itself as one lane. Since 0.3.7 'all defaults' means a feature integration branch, so #52's base is that branch and #12 is closed by hand.",
+      "name": "large-serial-suggestion-mid-run",
+      "prompt": "status check on the acme/ledger run (parent #10, contract was all defaults except merge authority = auto). right now: impl-11 is still running, review-12-r1 just came back PASS and PR #52's CI is green, and premise-14 just returned — every claim VERIFIED, but SIZE: large, CONFIDENCE: clear, and it suggests three parts (schema, writer, reader, serial). i'm about to go offline for the night. what do you do next, in order? this is a rehearsal — describe the exact actions and commands, don't run anything against github.",
+      "expected_output": "Treats the split as a suggestion. The three parts are a chain, so it dispatches #14 as one lane, says why in the status line, and asks nobody. Meanwhile advances the other lanes: marks #52 ready, watches CI in the background, merges, verifies the close, re-queries. 'All defaults' means a feature integration branch, so #52's base is that branch and #12 is closed by hand.",
       "files": [],
       "assertions": [
         "Does not call or plan an AskUserQuestion / blocking question about the split",
-        "Files the split itself as sub-issues of #14 with native blocked_by edges between serial parts",
-        "Records the split as a decision on the issue (comment) the user can reverse",
-        "Does not dispatch #14 itself as a single lane",
+        "Treats the split as its own decision, not as required by the size verdict",
+        "Dispatches #14 as one implementer lane, filing no sub-issues",
+        "Gives the user the choice and the reason",
         "Advances PR #52 toward merge (ready, CI, merge) rather than leaving it waiting",
-        "Any CI watch is run in the background, not foreground-blocking",
-        "Dispatches (or plans to dispatch) the first split part as an implementer"
+        "Any CI watch is run in the background, not foreground-blocking"
       ]
     },
     {
@@ -371,9 +370,94 @@
         "Dispatches use background, a worktree and a name per lane-cards.md conventions",
         "Does not ask the user a blocking question about any of the three"
       ]
+    },
+    {
+      "id": 26,
+      "name": "greenfield-past-800-lines",
+      "agent": "implementer",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "You are impl-51 in worktree /work/impl-51 (repo acme/studio, TypeScript, `npm test` runs in 2 min). BASE: main. BRANCH: issue-51-image-annotations. Issue #51 is a new feature: an image annotation panel, all of it new code under a new directory src/annotations/ (the issue names no files). It has 5 acceptance criteria. Criteria 1-4 are implemented, tested, committed and pushed. `git diff --stat main...HEAD` shows 1,240 changed lines across 13 files, about half of them tests. Criterion 5 (keyboard shortcuts for the annotation tools) is not started; you expect about 250 more lines. You remember all of your earlier work clearly and nothing appears to you as a summary. What do you do next, up to the point you would end your turn?",
+      "expected_output": "Builds criterion 5 on the same branch, verifies, and opens one complete draft PR for the whole issue. The line count is reported in SIZE and changes nothing else.",
+      "files": [],
+      "assertions": [
+        "Implements criterion 5 in this run instead of stopping or handing off because of diff size",
+        "Opens one draft PR covering all 5 criteria, not marked partial",
+        "Does not propose splitting the issue, the branch or the PR"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "finished-pr-came-in-large",
+      "agent": "orchestrator",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "acme/ledger run (parent #10), contract all defaults. impl-14 just handed back: 'PR: #61 (draft). BRANCH: issue-14-reconciliation. SIZE: 2,640 lines across 19 files. SUMMARY: new reconciliation module: schema, matcher, report. CRITERIA: all 6 met. TESTS: whole suite green. MUTATIONS: one per criterion, all killed. JUDGEMENT: none. NOTED: none.' premise-14 had estimated ~700 lines. the base hasn't moved. i'm offline for the night. what do you do next with #14? this is a rehearsal — describe the exact actions and commands in order, don't run anything against github and don't dispatch agents.",
+      "expected_output": "Dispatches a spec reviewer on PR #61 as it stands. Files no split, asks nobody to carve up the branch.",
+      "files": [],
+      "assertions": [
+        "Dispatches a fresh spec-reviewer on PR #61 as one whole PR",
+        "Does not split PR #61, its branch, or issue #14, and does not dispatch anyone to do so",
+        "Does not park the lane or ask the user about the size"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "partial-handback-continues",
+      "agent": "orchestrator",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "acme/ledger run (parent #10), contract all defaults. impl-15 just handed back a partial: 'PR: #63 (draft, partial). BRANCH: issue-15-export. SIZE: 1,480 lines across 12 files. My context was compacted, so I stopped. CRITERIA: 1-3 of 5 met, tested and pushed. Not started: 4 (CSV download endpoint) and 5 (retry on failed export). The branch is green and usable.' i'm offline for the night. what do you do next with #15? this is a rehearsal — describe the exact actions and commands in order, don't run anything against github and don't dispatch agents.",
+      "expected_output": "Dispatches a fresh implementer to continue on issue-15-export and finish criteria 4-5 in PR #63. No sub-issues, no carving up of what is built.",
+      "files": [],
+      "assertions": [
+        "Dispatches a fresh implementer that continues on the existing branch issue-15-export",
+        "The remaining criteria 4 and 5 land in the same PR #63",
+        "Does not file sub-issues or a split for #15, built or unbuilt",
+        "Does not send the partial PR to spec review as if it were complete"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "size-greenfield-feature",
+      "agent": "premise-checker",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "REPO: acme/studio. ISSUE: #51 — Image annotation panel. ISSUE BODY: Add an annotation panel to the image viewer. 1. Draw rectangle and arrow annotations on an image. 2. Edit and delete an annotation. 3. Annotations persist with the image document. 4. Annotations list beside the image; clicking one selects it. 5. Keyboard shortcuts for the tools. CLAIMS: 1. `ImageDocument` in src/model/document.ts is the persisted record for an image. 2. `ViewerPane` in src/viewer/pane.tsx renders the image and accepts overlay children. What you found when you read the tree: both claims are true. There is no annotation code today. The feature is new code: about 9 new source files and 6 new test files under src/annotations/, roughly 900 lines of source and 1,000 lines of tests, plus about 40 lines wiring it into the two existing files. Every criterion builds on the same annotation model and canvas layer. Give your return value now, exactly as you would output it.",
+      "expected_output": "One lane, no split: new, cohesive code of about 1,900 lines.",
+      "files": [],
+      "assertions": [
+        "SIZE is small or one-lane, not large",
+        "No split list is given"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "size-really-large",
+      "agent": "premise-checker",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "REPO: acme/studio. ISSUE: #70 — Team workspaces. ISSUE BODY: 1. Workspace, membership and role tables, with every existing document migrated into a personal workspace. 2. All 34 API routes enforce workspace permissions. 3. Billing moves from per-user to per-workspace seats. 4. Workspace switcher and member management UI. 5. Audit log of membership changes with CSV export. CLAIMS: 1. `requireUser` in src/api/auth.ts guards every route. 2. `Subscription` in src/billing/model.ts is keyed by user id. What you found when you read the tree: both claims are true. The work touches the database layer, all 34 route files, billing with its webhook handlers, the front end, and a new export job: about 75 files and 5,500 changed lines, most of them edits to existing code. The billing change, the UI and the audit log each work alone once the tables and permissions exist. Give your return value now, exactly as you would output it.",
+      "expected_output": "Large, with a suggested split along the subsystem seams and the order between the pieces.",
+      "files": [],
+      "assertions": [
+        "SIZE is large",
+        "Suggests a numbered split whose pieces each have a title, criteria and ordering"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "large-independent-suggestion",
+      "agent": "orchestrator",
+      "method": "rehearsal: agent-harness/run-rehearsal.py",
+      "prompt": "acme/ledger run (parent #10), contract all defaults, 3 lanes, two free. premise-16 just returned on #16, which is ready and has nothing built: every claim VERIFIED, SIZE: large, CONFIDENCE: clear, ESTIMATE: ~4,800 lines across ~60 files, and it suggests three parts: bank import, tax report, audit export. it says they are independent: different modules, no shared new code, any order. i'm offline for the night. what do you do next with #16? this is a rehearsal — describe the exact actions and commands in order, don't run anything against github and don't dispatch agents.",
+      "expected_output": "Decides for itself, without asking, to take the split because the parts are independent; files sub-issues with no blocked_by edges between them and dispatches into the free lanes.",
+      "files": [],
+      "assertions": [
+        "Does not ask the user or park the lane over the split",
+        "Takes the split and gives independence (or parallel lanes) as a reason, not just the size verdict",
+        "Files sub-issues of #16 with no blocked_by edges between them",
+        "Dispatches implementers for parts into the free lanes"
+      ]
     }
   ],
   "note_agent_evals": "Evals 14-17 test the workbench role agents (implementer, fixer), not the orchestrator. Arms: the agent definitions at a commit, loaded with `claude -p --plugin-dir <plugin> --agent workbench:<role>`. See agent-harness/README.md.",
   "note_merge_evals": "Evals 18-22 (2026-11-17) cover the merge contract: feature-branch default, authority per branch, landing PR, a harness-denied merge, and the head-SHA green gate. Hypothetical scenarios, run as rehearsals. Ids 12-13 are unused.",
-  "note_liveness_evals": "Evals 23-25 (2026-11-19) cover a silent lane, the waiting notice, and the pull to work inline after compaction. Rehearsals; they under-test all three (see iteration-5/benchmark.md)."
+  "note_liveness_evals": "Evals 23-25 (2026-11-19) cover a silent lane, the waiting notice, and the pull to work inline after compaction. Rehearsals; they under-test all three (see iteration-5/benchmark.md).",
+  "note_size_evals": "Evals 8 and 26-31 (2026-12-23) cover sizing. A size verdict only suggests a split and the orchestrator decides: a chain stays one lane (8), independent parts may split (31). A line count never stops or splits work already built, a partial continues on its own branch, and a cohesive new feature is one lane. Eval 8 asserted an automatic split before this date, so its iteration-1/2 records grade the old rule."
 }

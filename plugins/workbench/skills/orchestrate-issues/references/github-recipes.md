@@ -43,17 +43,17 @@ gh api --method POST repos/OWNER/REPO/issues/<blocked-number>/dependencies/block
 gh api repos/OWNER/REPO/issues/<parent>/sub_issues --paginate --jq '[.[]|{number,title,state}]'
 ```
 
-**Filing a split** of an oversized issue under the contract's split authority.
-Make each child a sub-issue of the oversized issue, and give serial pieces real
+**Filing a split** you decided on (SKILL.md Step 3).
+Make each child a sub-issue of the original issue, and give serial pieces real
 `blocked_by` edges:
 
 ```bash
-P=<oversized-number>
+P=<parent-number>
 C1=$(gh issue create --repo OWNER/REPO --title "<parent title> — part 1: <piece>" \
        --body-file - <<'SPLIT_EOF' | grep -oE '[0-9]+$'
 <its criteria>
 
-Part of #<oversized-number>
+Part of #<parent-number>
 SPLIT_EOF
 )
 gh api --method POST repos/OWNER/REPO/issues/$P/sub_issues \
@@ -61,11 +61,11 @@ gh api --method POST repos/OWNER/REPO/issues/$P/sub_issues \
 # repeat for C2..Cn; then for each serial pair:
 gh api --method POST repos/OWNER/REPO/issues/$C2/dependencies/blocked_by \
   -F issue_id=$(gh api repos/OWNER/REPO/issues/$C1 --jq .id)
-gh issue comment $P --repo OWNER/REPO --body "## ORCHESTRATOR DECISION — split into #$C1, #$C2… (size check: <summary>). To reverse, close the children."
+gh issue comment $P --repo OWNER/REPO --body "## ORCHESTRATOR DECISION — split into #$C1, #$C2… (why: <reason>). To reverse, close the children."
 ```
 
 `frontier.py` picks the children up on its own, because it recurses into
-sub-issues. It reports the oversized parent as `split`, a container you don't
+sub-issues. It reports the parent as `split`, a container you don't
 dispatch. Once every child is closed it reports `split_complete`: close the
 parent then, with a comment listing the children's PRs. That close opens the
 parent's existing downstream edges.
