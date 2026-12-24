@@ -80,6 +80,7 @@ BASE:          <base-branch>   # the run's integration branch, or a blocker's br
 [--- VERIFIED CONTEXT --- <the few facts earlier lanes established that this lane builds on, by identifier> --- END ---]
 [FENCE:    <region that is yours> / <region belonging to #m, running beside you>]
 [RESERVED: migration <NNNN> (<NNNN-1> is reserved for #m)]
+[CONTINUE: PR #<pr>, already on BRANCH; built: <criteria>; still to build: <criteria>]   # a partial or dead lane's replacement
 [BUILD:    CARGO_TARGET_DIR=<shared path> | delete target/ before exiting]
 [SCRATCH:  <path outside worktree, e.g. /tmp/orchestrate-logs>]   # optional; agents default to /tmp/orchestrate-<issue>-<what>.log
 ```
@@ -201,11 +202,11 @@ Every role returns a few lines, never a report, and puts its account on the PR:
 
 | Role | Returns | You act on |
 |---|---|---|
-| Implementer | PR, BRANCH, SIZE, SUMMARY, CRITERIA, TESTS, MUTATIONS, JUDGEMENT, NOTED | SIZE above ~800 lines, any JUDGEMENT, and claims to put in the reviewer's VERIFY |
+| Implementer | PR, BRANCH, SIZE, SUMMARY, CRITERIA, TESTS, MUTATIONS, JUDGEMENT, NOTED | criteria left unbuilt (continue the same branch), any JUDGEMENT, and claims to put in the reviewer's VERIFY |
 | Spec reviewer / verifier | VERDICT, KIND, POSTED | KIND distinguishes a located `defect` from a `design` rethink (and gates any contract tier override); PASS goes on to landing; a verifier's CHANGES_REQUIRED goes to a full re-review |
 | Fixer | PUSHED, CLOSED, FILES, TESTS, POSTED | FILES `tests-only` lets you use a verifier instead of a full re-review (confirm with the compare call) |
 | Rebase | PUSHED, RESOLUTION, TESTS | `semantic` needs a re-review; `none` or `mechanical` doesn't |
-| Premise check | claim verdicts, SIZE line, split | MATERIAL WRONG becomes a correction on the card; oversized goes to the split |
+| Premise check | claim verdicts, SIZE line, suggested split | MATERIAL WRONG becomes a correction on the card; a suggested split is yours to take or leave |
 | CI diagnostic | VERDICT, CAUSE, EVIDENCE, FIX | See *Flaky and broken gates* in SKILL.md |
 
 ## Why these roles and not others

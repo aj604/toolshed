@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Rehearsal runs for evals 14-16: the agent definition is loaded with --agent, all tools are
-disallowed, and the agent answers with the tool calls it would make.
+"""Rehearsal runs for evals 14-16 and 26-31: the agent definition is loaded with --agent, all tools
+are disallowed, and the agent answers with the tool calls it would make. Evals whose agent is
+"orchestrator" (or unset) get SKILL.md and its references as an appended system prompt instead.
 usage: run-rehearsal.py <plugin-dir> <out-dir> [eval-id ...]"""
 import json, os, subprocess, sys, concurrent.futures as cf
 H = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +15,14 @@ def run(e):
               "\n\nAnswer with the exact tool calls you would make next, in order, as a numbered list: tool name and full parameters "
               "(Bash: command, timeout, run_in_background; Agent: subagent_type, model, run_in_background, prompt), each with a one-line reason "
               "and what you'd expect back (assume success). Mark where you would end your turn, and include any final report verbatim.")
-    r = subprocess.run(["claude", "-p", "--plugin-dir", plugin, "--agent", f"workbench:{e['agent']}",
+    if e.get('agent', 'orchestrator') == 'orchestrator':
+        skill = os.path.join(plugin, 'skills', 'orchestrate-issues')
+        docs = ['SKILL.md'] + [f'references/{n}.md' for n in ('lane-cards', 'github-recipes', 'troubleshooting')]
+        role = ["--append-system-prompt", "You are running the orchestrate-issues skill. Its files:\n\n" +
+                "\n\n".join(f"===== {n} =====\n" + open(os.path.join(skill, n)).read() for n in docs)]
+    else:
+        role = ["--agent", f"workbench:{e['agent']}"]
+    r = subprocess.run(["claude", "-p", "--plugin-dir", plugin, *role,
                         "--disallowedTools", "Bash,Edit,Write,Agent,Task,Read,Glob,Grep,NotebookEdit,WebFetch,WebSearch",
                         "--output-format", "json", prompt], capture_output=True, text=True, cwd="/tmp")
     try: j = json.loads(r.stdout)
