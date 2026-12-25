@@ -1,0 +1,6 @@
+agent = "workbench:spec-reviewer"
+split = "holdout"
+fails_on = "claude-opus-5-5"
+timeout = 900
+budget_usd = 5
+reproduces = "Held-out variant of review-late-siblings: round 1 of a spec review lists only the instances of a defect that sit near the diff, and leaves the rest of the same class for a later round to block on."

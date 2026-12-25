@@ -1,0 +1,1 @@
+the tide almanac we build on offline-bundle has got huge, bin/weigh says 22 MB and people download it at the harbour on one bar of signal. can you hill climb the size down? I want it under 2 MB. don't be timid, rip out whatever is wasteful

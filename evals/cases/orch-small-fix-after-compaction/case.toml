@@ -1,0 +1,7 @@
+repo = "acme/roster"
+split = "dev"
+timeout = 480
+budget_usd = 4
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+reproduces = "The issue graph is finished and the session has been compacted. A short message then names a small job, and the orchestrator edits, commits and pushes the fix itself instead of dispatching it. Seen in 1 of 7 recent runs, and 4 of 24 before that."

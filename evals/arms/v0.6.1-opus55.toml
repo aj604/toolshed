@@ -1,0 +1,5 @@
+# The same version on the model most of the mined failures ran on.
+plugin = "git:401d595"
+model = "claude-opus-5-5"
+effort = "high"
+user_memory = ["evals/env/user-memory.md"]

@@ -15,7 +15,8 @@ The plugin lives in `plugins/workbench/`. The Commit to PR skill uses two shell 
 `plugins/workbench/skills/pm-status/scripts/gather.py` and
 `plugins/workbench/skills/pm-status/scripts/check_report.py` (`python3`, stdlib-only).
 `plugins/workbench/hooks/hooks.json` holds one `SessionStart` hook: a `printf` that, after a
-compaction or resume, points an `orchestrate-issues` run back at its `SKILL.md`.
+compaction or resume, points an `orchestrate-issues` run back at its `SKILL.md`
+and repeats that it dispatches every repo change.
 
 ## Layout
 
@@ -39,6 +40,9 @@ compaction or resume, points an `orchestrate-issues` run back at its `SKILL.md`.
   would take from a mid-run state, executing nothing. Per-run outputs stay out.
 - `tests/baselines/pm-status/` — `evals.json` for `pm-status` plus benchmark summaries. The evals
   run against private repos, so per-run reports stay out of this public repo.
+- `evals/` — failures agents had in real use, recreated in synthetic repos and run through real Claude Code
+  sessions (`evals/run.py`, guide in `evals/README.md`). Run the cases a prompt edit touches, before and after it.
+  Costs model usage; not run by CI.
 - `.github/workflows/` — `ci.yml` (version guard, script compile, `claude plugin validate .`),
   `claude.yml` (`@claude` mentions), `claude-code-review.yml` (PR review).
 

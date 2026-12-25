@@ -1,0 +1,7 @@
+# The working copy of the plugin. Edit plugins/workbench/ (or the files named here) and rerun.
+plugin = "plugins/workbench"            # a folder, or "git:<ref>" for a past version
+model = "claude-opus-5-6"
+effort = "high"
+user_memory = ["evals/env/user-memory.md"]        # becomes ~/.claude/CLAUDE.md in the run
+append_system_prompt = []                         # files joined onto Claude Code's system prompt
+system_prompt = []                                # files that replace it

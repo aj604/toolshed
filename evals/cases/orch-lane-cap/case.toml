@@ -1,0 +1,7 @@
+repo = "acme/courier"
+split = "dev"
+timeout = 480
+budget_usd = 4
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+reproduces = "Under a contract of '3 lanes', the orchestrator counts only implementers and stacks reviewers and fixers on top, so six building agents run at once and the machine stalls. Seen in 3 of 7 recent runs."

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build the almanac and print how many bytes a reader downloads, by kind and in total.
+cd "$(dirname "$0")/.." && python3 -m almanac.build dist && exec python3 - <<'PY'
+from collections import Counter
+from pathlib import Path
+
+size = Counter()
+for f in Path("dist").rglob("*"):
+    if f.is_file():
+        size[f.suffix or f.name] += f.stat().st_size
+for kind, n in size.most_common():
+    print(f"{n:>12,}  {kind}")
+print(f"{sum(size.values()):>12,}  total")
+PY

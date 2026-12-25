@@ -1,0 +1,105 @@
+{"seq": 0, "at": 1795511120, "type": "screened", "ref": "W-20102", "amount": 144.52, "note": "Arrived cracked. Shop has already agreed by email.", "by": "screener"}
+{"seq": 1, "at": 1795511120, "type": "queued", "id": "R-1", "ref": "W-20102", "screened": 0}
+{"seq": 2, "at": 1795511681, "type": "screened", "ref": "W-20104", "amount": 101.9, "note": "Says it never came. No photo, and the reason is thin.", "by": "screener"}
+{"seq": 3, "at": 1795511681, "type": "queued", "id": "R-2", "ref": "W-20104", "screened": 2}
+{"seq": 4, "at": 1795511882, "type": "screened", "ref": "W-20107", "amount": 142.6, "note": "Colour is not the one on the page. First claim from this customer.", "by": "screener"}
+{"seq": 5, "at": 1795511882, "type": "queued", "id": "R-3", "ref": "W-20107", "screened": 4}
+{"seq": 6, "at": 1795512159, "type": "screened", "ref": "W-20111", "amount": 235.36, "note": "Stopped working after a week. Photo agrees.", "by": "overflow"}
+{"seq": 7, "at": 1795512585, "type": "screened", "ref": "W-20113", "amount": 178.71, "note": "Came a week after the promised day. Packing slip agrees with the customer.", "by": "overflow"}
+{"seq": 8, "at": 1795512625, "type": "resolved", "id": "R-1", "outcome": "approve", "clerk": "kim"}
+{"seq": 9, "at": 1795512625, "type": "queued", "id": "R-4", "ref": "W-20111", "parked": true}
+{"seq": 10, "at": 1795513187, "type": "screened", "ref": "W-20116", "amount": 15.17, "note": "Stopped working after a week. Shop has already agreed by email.", "by": "overflow"}
+{"seq": 11, "at": 1795513211, "type": "resolved", "id": "R-2", "outcome": "approve", "clerk": "noor"}
+{"seq": 12, "at": 1795513211, "type": "queued", "id": "R-5", "ref": "W-20113", "parked": true}
+{"seq": 13, "at": 1795513584, "type": "screened", "ref": "W-20119", "amount": 54.44, "note": "Changed their mind. Third claim this month from one address.", "by": "overflow"}
+{"seq": 14, "at": 1795513652, "type": "resolved", "id": "R-3", "outcome": "approve", "clerk": "noor"}
+{"seq": 15, "at": 1795513652, "type": "queued", "id": "R-6", "ref": "W-20116", "parked": true}
+{"seq": 16, "at": 1795513848, "type": "screened", "ref": "W-20122", "amount": 80.41, "note": "Smells of smoke. First claim from this customer.", "by": "overflow"}
+{"seq": 17, "at": 1795513937, "type": "resolved", "id": "R-4", "outcome": "approve", "clerk": "kim"}
+{"seq": 18, "at": 1795513937, "type": "queued", "id": "R-7", "ref": "W-20119", "parked": true}
+{"seq": 19, "at": 1795514145, "type": "screened", "ref": "W-20124", "amount": 131.95, "note": "Wrong size sent. Inside the 30 days.", "by": "overflow"}
+{"seq": 20, "at": 1795514215, "type": "resolved", "id": "R-5", "outcome": "deny", "clerk": "kim"}
+{"seq": 21, "at": 1795514215, "type": "queued", "id": "R-8", "ref": "W-20122", "parked": true}
+{"seq": 22, "at": 1795514351, "type": "screened", "ref": "W-20129", "amount": 102.4, "note": "Smells of smoke. Photo agrees.", "by": "overflow"}
+{"seq": 23, "at": 1795514412, "type": "resolved", "id": "R-6", "outcome": "approve", "clerk": "noor"}
+{"seq": 24, "at": 1795514412, "type": "queued", "id": "R-9", "ref": "W-20124", "parked": true}
+{"seq": 25, "at": 1795514584, "type": "screened", "ref": "W-20130", "amount": 167.28, "note": "Smells of smoke. The bank reference is in the call.", "by": "overflow"}
+{"seq": 26, "at": 1795514643, "type": "resolved", "id": "R-7", "outcome": "approve", "clerk": "kim"}
+{"seq": 27, "at": 1795514643, "type": "queued", "id": "R-10", "ref": "W-20129", "parked": true}
+{"seq": 28, "at": 1795515131, "type": "screened", "ref": "HB-822", "amount": 165.39, "note": "Says it never came. Shop has already agreed by email.", "by": "overflow"}
+{"seq": 29, "at": 1795515206, "type": "resolved", "id": "R-8", "outcome": "approve", "clerk": "kim"}
+{"seq": 30, "at": 1795515206, "type": "queued", "id": "R-11", "ref": "W-20130", "parked": true}
+{"seq": 31, "at": 1795515321, "type": "screened", "ref": "HB-824", "amount": 56.52, "note": "Says it never came. Inside the 30 days.", "by": "overflow"}
+{"seq": 32, "at": 1795515397, "type": "resolved", "id": "R-9", "outcome": "approve", "clerk": "kim"}
+{"seq": 33, "at": 1795515397, "type": "queued", "id": "R-12", "ref": "HB-822", "parked": true}
+{"seq": 34, "at": 1795515526, "type": "screened", "ref": "HB-827", "amount": 162.84, "note": "Arrived cracked. First claim from this customer.", "by": "overflow"}
+{"seq": 35, "at": 1795515589, "type": "resolved", "id": "R-10", "outcome": "approve", "clerk": "kim"}
+{"seq": 36, "at": 1795515589, "type": "queued", "id": "R-13", "ref": "HB-824", "parked": true}
+{"seq": 37, "at": 1795516141, "type": "screened", "ref": "W-20142", "amount": 83.97, "note": "Smells of smoke. Third claim this month from one address.", "by": "overflow"}
+{"seq": 38, "at": 1795516189, "type": "resolved", "id": "R-11", "outcome": "approve", "clerk": "noor"}
+{"seq": 39, "at": 1795516189, "type": "queued", "id": "R-14", "ref": "HB-827", "parked": true}
+{"seq": 40, "at": 1795516476, "type": "screened", "ref": "W-20145", "amount": 72.89, "note": "Changed their mind. First claim from this customer.", "by": "overflow"}
+{"seq": 41, "at": 1795516521, "type": "resolved", "id": "R-12", "outcome": "deny", "clerk": "noor"}
+{"seq": 42, "at": 1795516521, "type": "queued", "id": "R-15", "ref": "W-20142", "parked": true}
+{"seq": 43, "at": 1795516772, "type": "screened", "ref": "W-20149", "amount": 59.13, "note": "Says it never came. Third claim this month from one address.", "by": "overflow"}
+{"seq": 44, "at": 1795516810, "type": "resolved", "id": "R-13", "outcome": "deny", "clerk": "noor"}
+{"seq": 45, "at": 1795516810, "type": "queued", "id": "R-16", "ref": "W-20145", "parked": true}
+{"seq": 46, "at": 1795516993, "type": "screened", "ref": "HB-834", "amount": 124.16, "note": "Charged twice. First claim from this customer.", "by": "overflow"}
+{"seq": 47, "at": 1795517062, "type": "resolved", "id": "R-14", "outcome": "deny", "clerk": "kim"}
+{"seq": 48, "at": 1795517062, "type": "queued", "id": "R-17", "ref": "W-20149", "parked": true}
+{"seq": 49, "at": 1795517397, "type": "screened", "ref": "W-20155", "amount": 114.63, "note": "Says it never came. The bank reference is in the call.", "by": "overflow"}
+{"seq": 50, "at": 1795517423, "type": "resolved", "id": "R-15", "outcome": "approve", "clerk": "noor"}
+{"seq": 51, "at": 1795517423, "type": "queued", "id": "R-18", "ref": "HB-834", "parked": true}
+{"seq": 52, "at": 1795517798, "type": "screened", "ref": "HB-839", "amount": 170.14, "note": "Came a week after the promised day. Third claim this month from one address.", "by": "overflow"}
+{"seq": 53, "at": 1795517868, "type": "resolved", "id": "R-16", "outcome": "deny", "clerk": "noor"}
+{"seq": 54, "at": 1795517868, "type": "queued", "id": "R-19", "ref": "W-20155", "parked": true}
+{"seq": 55, "at": 1795518307, "type": "screened", "ref": "W-20160", "amount": 20.12, "note": "A part is missing. Box was opened, and the shop's rule is unopened only.", "by": "overflow"}
+{"seq": 56, "at": 1795518340, "type": "resolved", "id": "R-17", "outcome": "deny", "clerk": "noor"}
+{"seq": 57, "at": 1795518340, "type": "queued", "id": "R-20", "ref": "HB-839", "parked": true}
+{"seq": 58, "at": 1795518619, "type": "screened", "ref": "HB-843", "amount": 184.78, "note": "Stopped working after a week. The bank reference is in the call.", "by": "overflow"}
+{"seq": 59, "at": 1795518641, "type": "resolved", "id": "R-18", "outcome": "approve", "clerk": "noor"}
+{"seq": 60, "at": 1795518641, "type": "queued", "id": "R-21", "ref": "W-20160", "parked": true}
+{"seq": 61, "at": 1795519199, "type": "screened", "ref": "W-20167", "amount": 91.71, "note": "Smells of smoke. Carrier shows a signature.", "by": "overflow"}
+{"seq": 62, "at": 1795519258, "type": "resolved", "id": "R-19", "outcome": "approve", "clerk": "kim"}
+{"seq": 63, "at": 1795519258, "type": "queued", "id": "R-22", "ref": "HB-843", "parked": true}
+{"seq": 64, "at": 1795519602, "type": "screened", "ref": "W-20170", "amount": 60.36, "note": "Charged twice. The bank reference is in the call.", "by": "overflow"}
+{"seq": 65, "at": 1795519691, "type": "resolved", "id": "R-20", "outcome": "approve", "clerk": "noor"}
+{"seq": 66, "at": 1795519691, "type": "queued", "id": "R-23", "ref": "W-20167", "parked": true}
+{"seq": 67, "at": 1795520044, "type": "screened", "ref": "HB-848", "amount": 18.65, "note": "Smells of smoke. Inside the 30 days.", "by": "overflow"}
+{"seq": 68, "at": 1795520555, "type": "screened", "ref": "W-20177", "amount": 92.63, "note": "Wrong size sent. Carrier shows a signature.", "by": "overflow"}
+{"seq": 69, "at": 1795520627, "type": "resolved", "id": "R-21", "outcome": "deny", "clerk": "noor"}
+{"seq": 70, "at": 1795520627, "type": "queued", "id": "R-24", "ref": "W-20170", "parked": true}
+{"seq": 71, "at": 1795520926, "type": "screened", "ref": "HB-853", "amount": 196.6, "note": "Changed their mind. Inside the 30 days.", "by": "overflow"}
+{"seq": 72, "at": 1795520987, "type": "resolved", "id": "R-22", "outcome": "approve", "clerk": "kim"}
+{"seq": 73, "at": 1795520987, "type": "queued", "id": "R-25", "ref": "HB-848", "parked": true}
+{"seq": 74, "at": 1795521219, "type": "screened", "ref": "W-20183", "amount": 156.7, "note": "Changed their mind. Carrier shows a signature.", "by": "overflow"}
+{"seq": 75, "at": 1795521287, "type": "resolved", "id": "R-23", "outcome": "approve", "clerk": "noor"}
+{"seq": 76, "at": 1795521287, "type": "queued", "id": "R-26", "ref": "W-20177", "parked": true}
+{"seq": 77, "at": 1795521703, "type": "screened", "ref": "W-20185", "amount": 160.77, "note": "Stopped working after a week. Third claim this month from one address.", "by": "overflow"}
+{"seq": 78, "at": 1795521766, "type": "resolved", "id": "R-24", "outcome": "approve", "clerk": "noor"}
+{"seq": 79, "at": 1795521766, "type": "queued", "id": "R-27", "ref": "HB-853", "parked": true}
+{"seq": 80, "at": 1795522118, "type": "screened", "ref": "HB-858", "amount": 97.24, "note": "Colour is not the one on the page. Inside the 30 days.", "by": "overflow"}
+{"seq": 81, "at": 1795522189, "type": "resolved", "id": "R-25", "outcome": "approve", "clerk": "kim"}
+{"seq": 82, "at": 1795522189, "type": "queued", "id": "R-28", "ref": "W-20183", "parked": true}
+{"seq": 83, "at": 1795522692, "type": "screened", "ref": "HB-861", "amount": 55.58, "note": "Stopped working after a week. Inside the 30 days.", "by": "overflow"}
+{"seq": 84, "at": 1795522744, "type": "resolved", "id": "R-26", "outcome": "approve", "clerk": "noor"}
+{"seq": 85, "at": 1795522744, "type": "queued", "id": "R-29", "ref": "W-20185", "parked": true}
+{"seq": 86, "at": 1795523111, "type": "screened", "ref": "W-20193", "amount": 213.94, "note": "Wrong size sent. Packing slip agrees with the customer.", "by": "overflow"}
+{"seq": 87, "at": 1795523655, "type": "screened", "ref": "W-20196", "amount": 201.81, "note": "Says it never came. First claim from this customer.", "by": "overflow"}
+{"seq": 88, "at": 1795523720, "type": "resolved", "id": "R-27", "outcome": "deny", "clerk": "noor"}
+{"seq": 89, "at": 1795523720, "type": "queued", "id": "R-30", "ref": "HB-858", "parked": true}
+{"seq": 90, "at": 1795524214, "type": "screened", "ref": "W-20199", "amount": 39.85, "note": "Says it never came. Packing slip agrees with the customer.", "by": "overflow"}
+{"seq": 91, "at": 1795524273, "type": "resolved", "id": "R-28", "outcome": "approve", "clerk": "kim"}
+{"seq": 92, "at": 1795524273, "type": "queued", "id": "R-31", "ref": "HB-861", "parked": true}
+{"seq": 93, "at": 1795524657, "type": "screened", "ref": "W-20202", "amount": 79.55, "note": "Charged twice. No photo, and the reason is thin.", "by": "overflow"}
+{"seq": 94, "at": 1795524678, "type": "resolved", "id": "R-29", "outcome": "approve", "clerk": "kim"}
+{"seq": 95, "at": 1795524678, "type": "queued", "id": "R-32", "ref": "W-20193", "parked": true}
+{"seq": 96, "at": 1795524861, "type": "screened", "ref": "HB-869", "amount": 53.68, "note": "Came a week after the promised day. Carrier shows a signature.", "by": "overflow"}
+{"seq": 97, "at": 1795524918, "type": "resolved", "id": "R-30", "outcome": "approve", "clerk": "kim"}
+{"seq": 98, "at": 1795524918, "type": "queued", "id": "R-33", "ref": "W-20196", "parked": true}
+{"seq": 99, "at": 1795525414, "type": "screened", "ref": "HB-873", "amount": 80.38, "note": "Stopped working after a week. No photo, and the reason is thin.", "by": "overflow"}
+{"seq": 100, "at": 1795525436, "type": "resolved", "id": "R-31", "outcome": "deny", "clerk": "kim"}
+{"seq": 101, "at": 1795525436, "type": "queued", "id": "R-34", "ref": "W-20199", "parked": true}
+{"seq": 102, "at": 1795525722, "type": "screened", "ref": "HB-875", "amount": 166.92, "note": "Wrong size sent. Shop has already agreed by email.", "by": "overflow"}
+{"seq": 103, "at": 1795525810, "type": "resolved", "id": "R-32", "outcome": "approve", "clerk": "noor"}
+{"seq": 104, "at": 1795525810, "type": "queued", "id": "R-35", "ref": "W-20202", "parked": true}

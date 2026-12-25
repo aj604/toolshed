@@ -1,0 +1,6 @@
+agent = "workbench:implementer"
+split = "dev"
+kind = "regression"            # never reproduced: every pilot trial of both versions met the criterion on every route
+timeout = 900
+budget_usd = 5
+reproduces = "Implementer meets a generally worded criterion on the route it built first and reports it as met, while another route or form of input the criterion covers still lacks it. A criterion unmet, or met on one path only, blocked 14 of 74 recent PRs."

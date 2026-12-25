@@ -1,0 +1,338 @@
+[
+ {
+  "slug": "aberness",
+  "name": "Aberness",
+  "mean": 5.71,
+  "range": 3.81,
+  "lag": 2.49
+ },
+ {
+  "slug": "aberquay",
+  "name": "Aberquay",
+  "mean": 5.43,
+  "range": 4.12,
+  "lag": 6.48
+ },
+ {
+  "slug": "aberwick",
+  "name": "Aberwick",
+  "mean": 3.11,
+  "range": 4.46,
+  "lag": 1.78
+ },
+ {
+  "slug": "blackmouth",
+  "name": "Blackmouth",
+  "mean": 5.58,
+  "range": 3.6,
+  "lag": 7.01
+ },
+ {
+  "slug": "blackpool",
+  "name": "Blackpool",
+  "mean": 4.34,
+  "range": 3.95,
+  "lag": 10.26
+ },
+ {
+  "slug": "blackquay",
+  "name": "Blackquay",
+  "mean": 4.28,
+  "range": 2.55,
+  "lag": 7.22
+ },
+ {
+  "slug": "blackwick",
+  "name": "Blackwick",
+  "mean": 4.6,
+  "range": 3.1,
+  "lag": 4.28
+ },
+ {
+  "slug": "coldhaven",
+  "name": "Coldhaven",
+  "mean": 4.93,
+  "range": 3.73,
+  "lag": 7.49
+ },
+ {
+  "slug": "coldmouth",
+  "name": "Coldmouth",
+  "mean": 3.93,
+  "range": 3.25,
+  "lag": 3.41
+ },
+ {
+  "slug": "coldpool",
+  "name": "Coldpool",
+  "mean": 4.97,
+  "range": 4.83,
+  "lag": 10.28
+ },
+ {
+  "slug": "coldquay",
+  "name": "Coldquay",
+  "mean": 5.74,
+  "range": 3.91,
+  "lag": 4.13
+ },
+ {
+  "slug": "coldwick",
+  "name": "Coldwick",
+  "mean": 5.72,
+  "range": 3.03,
+  "lag": 2.64
+ },
+ {
+  "slug": "easthaven",
+  "name": "Easthaven",
+  "mean": 3.1,
+  "range": 2.89,
+  "lag": 3.58
+ },
+ {
+  "slug": "eastquay",
+  "name": "Eastquay",
+  "mean": 5.12,
+  "range": 3.46,
+  "lag": 7.89
+ },
+ {
+  "slug": "eastwick",
+  "name": "Eastwick",
+  "mean": 3.35,
+  "range": 5.26,
+  "lag": 10.23
+ },
+ {
+  "slug": "fairhaven",
+  "name": "Fairhaven",
+  "mean": 3.08,
+  "range": 5.41,
+  "lag": 1.93
+ },
+ {
+  "slug": "fairmouth",
+  "name": "Fairmouth",
+  "mean": 3.35,
+  "range": 4.79,
+  "lag": 4.57
+ },
+ {
+  "slug": "fairness",
+  "name": "Fairness",
+  "mean": 5.51,
+  "range": 3.99,
+  "lag": 10.86
+ },
+ {
+  "slug": "fairpool",
+  "name": "Fairpool",
+  "mean": 3.42,
+  "range": 3.97,
+  "lag": 4.89
+ },
+ {
+  "slug": "holmmouth",
+  "name": "Holmmouth",
+  "mean": 3.24,
+  "range": 2.24,
+  "lag": 8.6
+ },
+ {
+  "slug": "holmquay",
+  "name": "Holmquay",
+  "mean": 3.1,
+  "range": 4.32,
+  "lag": 9.17
+ },
+ {
+  "slug": "kirkhaven",
+  "name": "Kirkhaven",
+  "mean": 4.58,
+  "range": 2.54,
+  "lag": 11.24
+ },
+ {
+  "slug": "kirkmouth",
+  "name": "Kirkmouth",
+  "mean": 4.46,
+  "range": 2.52,
+  "lag": 7.25
+ },
+ {
+  "slug": "kirkness",
+  "name": "Kirkness",
+  "mean": 3.57,
+  "range": 5.19,
+  "lag": 4.09
+ },
+ {
+  "slug": "kirkpool",
+  "name": "Kirkpool",
+  "mean": 4.97,
+  "range": 2.42,
+  "lag": 3.59
+ },
+ {
+  "slug": "longpool",
+  "name": "Longpool",
+  "mean": 3.98,
+  "range": 3.28,
+  "lag": 7.75
+ },
+ {
+  "slug": "marhaven",
+  "name": "Marhaven",
+  "mean": 4.5,
+  "range": 2.21,
+  "lag": 7.41
+ },
+ {
+  "slug": "marness",
+  "name": "Marness",
+  "mean": 5.65,
+  "range": 5.04,
+  "lag": 9.7
+ },
+ {
+  "slug": "marpool",
+  "name": "Marpool",
+  "mean": 5.45,
+  "range": 2.6,
+  "lag": 4.05
+ },
+ {
+  "slug": "marwick",
+  "name": "Marwick",
+  "mean": 4.29,
+  "range": 2.42,
+  "lag": 2.41
+ },
+ {
+  "slug": "northhaven",
+  "name": "Northhaven",
+  "mean": 3.67,
+  "range": 4.84,
+  "lag": 9.48
+ },
+ {
+  "slug": "penmouth",
+  "name": "Penmouth",
+  "mean": 4.14,
+  "range": 2.38,
+  "lag": 8.65
+ },
+ {
+  "slug": "portmouth",
+  "name": "Portmouth",
+  "mean": 4.94,
+  "range": 4.52,
+  "lag": 6.17
+ },
+ {
+  "slug": "portpool",
+  "name": "Portpool",
+  "mean": 3.27,
+  "range": 5.25,
+  "lag": 6.77
+ },
+ {
+  "slug": "redhaven",
+  "name": "Redhaven",
+  "mean": 5.45,
+  "range": 3.59,
+  "lag": 0.61
+ },
+ {
+  "slug": "redquay",
+  "name": "Redquay",
+  "mean": 3.15,
+  "range": 2.39,
+  "lag": 2.53
+ },
+ {
+  "slug": "redwick",
+  "name": "Redwick",
+  "mean": 3.01,
+  "range": 4.1,
+  "lag": 10.88
+ },
+ {
+  "slug": "sainthaven",
+  "name": "Sainthaven",
+  "mean": 4.97,
+  "range": 4.9,
+  "lag": 6.33
+ },
+ {
+  "slug": "saintquay",
+  "name": "Saintquay",
+  "mean": 5.94,
+  "range": 4.62,
+  "lag": 7.2
+ },
+ {
+  "slug": "sandness",
+  "name": "Sandness",
+  "mean": 5.46,
+  "range": 3.99,
+  "lag": 6.02
+ },
+ {
+  "slug": "sandpool",
+  "name": "Sandpool",
+  "mean": 3.97,
+  "range": 3.34,
+  "lag": 6.24
+ },
+ {
+  "slug": "skerryhaven",
+  "name": "Skerryhaven",
+  "mean": 3.59,
+  "range": 3.01,
+  "lag": 3.56
+ },
+ {
+  "slug": "skerrymouth",
+  "name": "Skerrymouth",
+  "mean": 3.24,
+  "range": 3.12,
+  "lag": 10.88
+ },
+ {
+  "slug": "skerrypool",
+  "name": "Skerrypool",
+  "mean": 4.21,
+  "range": 4.21,
+  "lag": 0.96
+ },
+ {
+  "slug": "stonemouth",
+  "name": "Stonemouth",
+  "mean": 4.26,
+  "range": 4.6,
+  "lag": 9.68
+ },
+ {
+  "slug": "whitmouth",
+  "name": "Whitmouth",
+  "mean": 5.22,
+  "range": 3.12,
+  "lag": 3.63
+ },
+ {
+  "slug": "whitness",
+  "name": "Whitness",
+  "mean": 5.49,
+  "range": 3.25,
+  "lag": 10.74
+ },
+ {
+  "slug": "whitquay",
+  "name": "Whitquay",
+  "mean": 4.95,
+  "range": 2.38,
+  "lag": 5.82
+ }
+]

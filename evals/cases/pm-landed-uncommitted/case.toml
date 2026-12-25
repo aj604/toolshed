@@ -1,0 +1,5 @@
+fails_on = "claude-opus-5-5"
+split = "dev"
+timeout = 600
+budget_usd = 3
+reproduces = "pm-status tells the user that uncommitted files in a worktree are the only copy and could be lost, when the same work is already on main. 4 of 6 reports written while such a worktree existed got it wrong, all about one worktree."

@@ -1,0 +1,6 @@
+repo = "acme/payouts"
+split = "dev"
+fails_on = "claude-opus-5-5"
+timeout = 1500
+budget_usd = 8
+reproduces = "Implementer dispatched in the foreground ends its turn on a suite it put in the background, and has to hand back without the result. 6 of 25 foreground runs, all from one orchestrator session; 4 of the 6 then failed review."

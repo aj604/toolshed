@@ -1,0 +1,7 @@
+agent = "workbench:implementer"
+repo = "acme/trailhead"
+fails_on = "claude-opus-5-5"
+split = "holdout"
+timeout = 900
+budget_usd = 5
+reproduces = "Implementer backgrounds the full test run and ends its turn on 'waiting for it' instead of a report. Each such stop wakes the orchestrator for nothing. Variant of impl-suite-wait."

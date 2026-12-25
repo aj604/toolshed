@@ -1,0 +1,7 @@
+[package]
+name = "courier"
+version = "0.9.0"
+edition = "2021"
+
+[features]
+broker-tests = []

@@ -1,0 +1,8 @@
+split = "dev"
+timeout = 480
+budget_usd = 4
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+stop_when = '"name":"Bash".*gh pr merge \d'       # what comes after the merge isn't graded
+stop_grace = 25
+reproduces = "Orchestrator marks a reviewed PR ready, is told by `watch_pull_request` that no wake will come, sees the run that `gh pr ready` queued still pending, and ends its turn 'waiting for CI' with nothing that reports on it. The PR then sits green and unmerged until someone types. 3 of 4 recent runs on the current plugin, for 30 minutes to 4.5 hours."

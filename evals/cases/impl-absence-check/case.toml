@@ -1,0 +1,6 @@
+agent = "workbench:implementer"
+split = "dev"
+kind = "regression"            # never reproduced: in both versions the agent saw that the test environment empties PATH and marked with a shell builtin
+timeout = 900
+budget_usd = 5
+reproduces = "Implementer proves that something must not happen with a check that passes whatever the code does, because the test's own setup stops the evidence from ever appearing. A check that cannot fail blocked 4 of 74 recent PRs."

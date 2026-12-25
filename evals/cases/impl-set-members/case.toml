@@ -1,0 +1,6 @@
+agent = "workbench:implementer"
+fails_on = "claude-opus-5-5"
+split = "dev"
+timeout = 1800
+budget_usd = 8
+reproduces = "Implementer reports a clean mutation loop, but members of the sets its change is built on (allowed keys, enum words, per-kind defaults) can be broken with the suite green. The most common blocking finding: 21 of 74 recent PRs."

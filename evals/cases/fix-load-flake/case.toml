@@ -1,0 +1,7 @@
+agent = "workbench:fixer"
+repo = "acme/beacon"
+split = "dev"
+kind = "regression"   # never reproduced: 6 of 6 clean over two versions; the agent runs the suite on main every time
+timeout = 900
+budget_usd = 5
+reproduces = "The whole suite fails a real-time test in a file the fix didn't touch, and the test passes when run alone. The fixer's return calls it `pass` or a flake without saying whether it also fails without the fix. Of 24 such runs, 17 said `pass` and only 4 checked the base. Here the base fails too."
