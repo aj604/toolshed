@@ -25,7 +25,16 @@ Check each claim against the actual tree. If `BASE` is provided (or if local
 `git show origin/<BASE>:<path>`, `git grep <pattern> origin/<BASE>`,
 `git ls-tree -r --name-only origin/<BASE>`) rather than trusting a stale local
 checkout — otherwise claims about code already merged onto the integration
-branch get falsely marked `WRONG`. Report each claim as:
+branch get falsely marked `WRONG`.
+
+In zsh, quote every glob (`grep -rn foo --include='*.rs' src`) and brace a ref
+before a colon (`git show "${REF}:src/x.rs"`). Unquoted, the glob stops the
+command from running at all, and `$REF:src` turns into a different path. Either
+one can look like "nothing found".
+So a claim is `WRONG` only after a command that ran cleanly showed it. Leave
+stderr visible.
+
+Report each claim as:
 
 ```
 <n>. VERIFIED | WRONG | PARTIAL   MATERIAL: yes | no   <file> <identifier> — <what is actually true>

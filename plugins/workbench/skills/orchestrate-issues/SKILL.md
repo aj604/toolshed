@@ -39,6 +39,9 @@ whenever the conversation grows long — long runs drift even without compaction
     checking out feature branches, or approving a fix by reading the diff
     yourself. Every repo change goes to a subagent; every review goes to a
     reviewer (or verifier after a confirmed tests-only fix).
+  - This holds for as long as the session does: after a compaction, after the
+    graph completes, and when the user asks for something small ("fix the
+    stale text"). A short request is a small lane, not an exception.
 - **One agent, one job.** NEVER wake a finished agent (`SendMessage` or
   equivalent) for a fix round or re-review; MUST always dispatch a fresh fixer
   or fresh reviewer. Messaging an agent is strictly for short mid-flight
@@ -48,6 +51,17 @@ whenever the conversation grows long — long runs drift even without compaction
   dispatch unless the *entire* graph is blocked on one answer. Decide within
   the contract (`## ORCHESTRATOR DECISION`) or park only the blocked lane with
   `needs-human` (`## OWNER DECISION NEEDED`).
+- **Never end a turn that nothing will wake.** Ending on a question you already
+  have a recommended answer to is the same block in another form. Before you
+  end a turn, name what will wake you: a running agent, a background command
+  you started, or a host PR watch that started while the checks were pending.
+  If there is none and work is left, do the next piece now.
+- **T3 Code's `watch_pull_request`: read the rollup first, watch second.** After
+  `gh pr ready`, wait until `statusCheckRollup` lists the new run, then call it.
+  A watch started earlier sees the draft's skipped run, answers "no wake will
+  come", and stays silent when the real run passes. Calling it again changes
+  nothing: call `unwatch_pull_request`, then `watch_pull_request`, and check that
+  the reply says `"checksState": "pending"`.
 - **Never merge red, bypass protection, or chain `gh pr merge`.** NEVER merge
   over red checks, NEVER bypass branch protection (`--admin`, ruleset edits,
   `gh api` or other alternate merge routes), and NEVER chain `gh pr merge` with
@@ -67,14 +81,16 @@ whenever the conversation grows long — long runs drift even without compaction
 | Event | Exact next action |
 |---|---|
 | **Ready issue** | Claim (`gh issue edit <n> --add-assignee @me`), check premise/size (a suggested split is yours to take or leave; apply `needs-human` if human-gated), resolve base branch plus any fence or `RESERVED:` number, and dispatch a fresh `workbench:implementer` in an isolated worktree. |
+| **`completed` with none of the role's return lines** ("waiting on the suite", an interim note) | Not a hand-back. If the harness will wake that agent, treat it as a waiting notice. If its turn is over for good, as with a host's delegated task, the lane has stalled: check its worktree and processes, then resume or replace it in this turn. |
 | **Waiting notice** (agent waiting on its own background work) | Make **0 tool calls** and output at most `waiting`. Not a hand-back — no `frontier.py`, no `gh`, no agent list, no status recap, no message to the agent. |
 | **Implementer hand-back, complete** | Review the PR whole, whatever its SIZE. If the base moved with a conflict or relevant interface change underneath, dispatch `workbench:rebaser` first; otherwise dispatch a fresh `workbench:spec-reviewer` in a worktree with `--- VERIFY ---` populated from the implementer's claims. |
 | **Implementer hand-back, partial** (criteria left unbuilt) | Dispatch a fresh `workbench:implementer` as `impl-<n>-b` (then `-c`, and so on, while each one finishes more criteria) to finish the remaining criteria on the same branch and in the same PR (`CONTINUE:` on its card). Spec review waits for the complete PR. |
-| **Review `CHANGES_REQUIRED`** | If every finding is `FOLLOW-UP`, treat as `PASS` and carry follow-ups to the final report. If `BLOCKING` and within fix budget (or converging with a tests-only remainder for the +1 contract round), dispatch a fresh `workbench:fixer` (add `CATCH UP: <base>` if behind); if past budget and thrashing, park only this lane with `needs-human`. |
+| **Review `CHANGES_REQUIRED`** | If every finding is `FOLLOW-UP`, treat as `PASS` and carry follow-ups to the final report. If `BLOCKING` and within fix budget (or converging, with a located fix for every remaining finding, for the +1 contract round), dispatch a fresh `workbench:fixer` (add `CATCH UP: <base>` if behind); if past budget and thrashing, park only this lane with `needs-human`. |
 | **Tests-only fix closing test-gaps** | Confirm via `gh api repos/OWNER/REPO/compare/<reviewed-sha>...<head-sha>` that every changed file is a test file; if confirmed, dispatch `workbench:verifier`. If any production file changed, or if the verifier returns `CHANGES_REQUIRED`, dispatch a fresh `workbench:spec-reviewer`. |
-| **Review `PASS`** | Under `auto`: run Step 5's unchained landing sequence (update-branch if behind → `gh pr ready` → background `gh pr checks --watch` → stop & wait → standalone rollup check → standalone `gh pr merge --match-head-commit` → verify/close issue → `prune_worktrees.py --apply --pr <pr>` → re-query `frontier.py`). Under `ask`: mark ready and park. |
+| **Review `PASS`** | Under `auto`: run Step 5's unchained landing sequence (update-branch if behind → `gh pr ready` → CI watch, started on the pending run → stop & wait → standalone rollup check → standalone `gh pr merge --match-head-commit` → verify/close issue → `prune_worktrees.py --apply --pr <pr>` → re-query `frontier.py`). Under `ask`: mark ready and park. |
 | **Red CI strike 2 on fresh merge commit** | Dispatch read-only `workbench:ci-diagnostic` (never a fixer first). Fix a PR defect or blocking pre-existing flake immediately via a fresh agent; repair a broken gate as its own first-class reviewed node. Never merge over red or bypass. |
 | **Silent lane past threshold** (~90m implementer; ~45m other roles or since last waiting notice) | Check liveness **before** advancing anything: active agent list, worktree mtime/`lsof`, and GitHub. If dead, stop the old task and dispatch a fresh replacement `<name>-b` (after two identical deaths, park — do not dispatch a third). |
+| **Agreed batch landed, more of the same parent or milestone is ready** | Carry on with the next ready issue under the same contract, and say so in the status line. Merge authority belongs to the branch. Stop only where the user's own words name the stopping point. |
 | **Graph complete on feature branch** | If the default branch moved, dispatch `workbench:rebaser` at the landing PR; open (or mark ready) one landing PR (integration → default, merge commit, left for the user to merge); run `prune_worktrees.py --apply`; deliver the Step 6 report with the landing PR first. |
 
 ## The one rule: you never implement
@@ -391,12 +407,13 @@ quote it back and don't ask again.
 
 | Parameter | Default | Notes |
 |---|---|---|
-| Concurrency | 3 lanes | How many implementers run at once. |
+| Concurrency | 3 agents | How many agents run at once, counting every role that builds or tests: implementers, reviewers, fixers, rebasers, verifiers. Each one compiles and runs the suite, so each costs the machine the same. Read-only premise checks and CI diagnostics don't count. |
+| Where the run ends | the whole parent, milestone or label | If the user names a first batch, ask in the contract whether to continue past it. Without an answer, continue. |
 | Integration branch | a feature branch for this scope | Where lane PRs merge. Use the one the user, the parent issue, or an earlier run on this scope names; otherwise create one off the default branch, named by the repo's convention, and state its name in the contract. The default branch only when the user says so. Off the default branch GitHub never fires `Closes #<n>`, so every landed node needs a manual close (Step 5). |
 | Merge authority | `auto` into the integration branch | `auto` = merge on review-pass + green CI. `ask` = stop at "PR ready for review". Any merge into the default branch is `ask` until the user says otherwise in their own words — that covers a run whose integration branch *is* the default branch, and the landing PR. |
 | Merge method | squash, delete branch | For lane PRs. |
 | Landing | one PR, integration → default, merge commit, user merges | How the finished work reaches the default branch. See *Landing the integration branch* in Step 5. |
-| Fix rounds | 2 | Failed reviews retried this many times, each by a fresh fixer, before the lane parks. A lane that is converging (each round closes real BLOCKING findings, and the remainder is tests-only) may take one more round on your own authority — record it as an orchestrator decision. Past runs asked for that extension every time and got it every time. |
+| Fix rounds | 2 | Failed reviews retried this many times, each by a fresh fixer, before the lane parks. A lane that is converging (each round closes real BLOCKING findings, and each one left has a located fix) may take one more round on your own authority — record it as an orchestrator decision. Past runs asked for that extension every time and got it every time. |
 | Splits | your call, default one lane | A size check only suggests. Take the suggestion when it helps (Step 3), leave it otherwise, and don't ask the user either way. Covers issues with nothing built yet. Alternative: `ask`, which parks the lane (not the run) until the user rules. |
 | Judgement calls | apply recommended | Design or contract ambiguities an implementer, reviewer, or you surface mid-run: decide, record as `## ORCHESTRATOR DECISION`, continue. Irreversible or out-of-scope choices still park their lane. |
 | Scope growth | follow-ups filed, not dispatched | New issues created mid-run (by splits, reviews, or the user) — splits of in-scope issues are in scope; anything else is filed and listed in the report unless the user named a cap. |
@@ -453,8 +470,14 @@ Repeat until the frontier says `complete`, says `deadlocked`, or a lane
 escalates:
 
 1. **Query** the frontier.
-2. **Fill lanes.** Dispatch ready issues until `in_flight` hits the concurrency
-   cap. Lowest issue number first — earlier issues usually lay groundwork.
+2. **Fill slots, up to the concurrency cap.** Count every building agent in
+   flight, whatever its role, before each dispatch. A free slot goes first to
+   the lane closest to landing (a fixer, a reviewer, a rebaser), and only then
+   to a new implementer, lowest issue number first. Name what is queued in the
+   status line. Several hand-backs arriving together are a queue, not a reason
+   to go over. Look at the machine first too (`df -h`, `uptime`): with less
+   free disk than a build needs, or a load several times the core count, let
+   the running agents finish before you add one.
 3. **Wait.** Background agents notify you on completion; you don't poll.
    - **Waiting-notice rule (literal):** When the only new event is a notice
      that an agent "is waiting on its own background work", it is **not** a
@@ -469,6 +492,8 @@ escalates:
      (`references/troubleshooting.md`, *A lane goes quiet*).
    - Never end a turn with nothing in flight that will wake you: if every lane
      is parked on the human, that is the end of the run, and Step 6 applies.
+     A lane is parked on the human only when you can't write "(Recommended)"
+     beside an answer the contract allows. If you can, take that answer.
 4. **Advance** whichever lane reported back (review → land), then go to 1.
 5. **Rebase the survivors.** A merge moves the integration branch under every other
    in-flight lane. See below.
@@ -748,8 +773,8 @@ and keep the rest running. Say which kind of stop it is. In a lane that is
 converging, each round closes real findings and the new one was only
 reachable because the last fix went deeper; in a lane that is thrashing,
 rounds don't close anything. The two need different answers from the user. A
-converging lane whose remaining findings are tests-only may take one extra
-round on your own authority, per the contract. A thrashing one parks.
+converging lane whose remaining findings each have a located fix may take one
+extra round on your own authority, per the contract. A thrashing one parks.
 
 ## Step 5 — Land
 
@@ -769,17 +794,21 @@ On `PASS`, with `auto` merge authority, run these five steps separately —
    gh pr ready <pr> --repo OWNER/REPO
    ```
 
-3. **Launch CI watch in the background** (skip only where no checks run at all
-   — see *When no checks ran*). Run it backgrounded (`Bash` with
-   `run_in_background: true` in Claude Code, or your harness's async/background
-   command mode — never foreground):
+3. **Start the CI watch** (skip only where no checks run at all — see *When no
+   checks ran*). Where the host has its own PR watch, as T3 Code does with
+   `watch_pull_request`, use that one, started as the hard invariants say: the
+   rollup lists the new run first, and the reply says the checks are pending.
+   Everywhere else, run this backgrounded (`Bash` with `run_in_background: true`
+   in Claude Code, or your harness's async/background command mode — never
+   foreground):
 
    ```bash
    gh pr checks <pr> --repo OWNER/REPO --watch --interval 60 --fail-fast
    ```
 
-   **STOP this lane here and wait for the background watch to complete.** Do
-   not run step 4 or step 5 in the same turn.
+   **STOP this lane here and wait for the watch to report.** Do not run step 4
+   or step 5 in the same turn. "Waiting for CI" is only true with a watch that
+   will report: green PRs have sat unmerged for hours without one.
 
 4. **After the watch completes, run a standalone read of the current head:**
 

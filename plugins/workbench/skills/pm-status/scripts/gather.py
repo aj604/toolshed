@@ -124,6 +124,41 @@ def changes_on_default(root, default, ref):
     return {0: True, 1: False}.get(p.returncode)
 
 
+def uncommitted_vs_default(path, default):
+    """Which uncommitted files hold something the default branch never got.
+
+    Work is often finished in one checkout and landed from another, sometimes under a new file name or edited
+    again since. So this looks at every line the default branch gained since the fork, not at its current files.
+    """
+    base = run(["git", "merge-base", f"origin/{default}", "HEAD"], cwd=path)
+    if not base:
+        return None
+    p = subprocess.run(["git", "log", "-p", "--no-color", "--format=", "-m", "--first-parent", f"{base}..origin/{default}"], cwd=path, capture_output=True)
+    landed = {l[1:].strip() for l in p.stdout.decode(errors="replace").splitlines() if l.startswith("+") and not l.startswith("+++")}
+    p = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"], cwd=path, capture_output=True)
+    only_here, checked = [], 0
+    for entry in p.stdout.decode(errors="replace").split("\0"):
+        if not entry:
+            continue
+        name = entry[3:]
+        checked += 1
+        if entry.startswith("??"):
+            try:
+                lines = (Path(path) / name).read_text(errors="replace").splitlines()
+            except OSError:
+                lines = []
+        else:
+            d = subprocess.run(["git", "diff", "HEAD", "--no-color", "--", name], cwd=path, capture_output=True).stdout.decode(errors="replace")
+            lines = [l[1:] for l in d.splitlines() if l.startswith("+") and not l.startswith("+++")]
+        lines = [l.strip() for l in lines if len(l.strip()) > 3]
+        missing = [l for l in lines if l not in landed]
+        # A tenth covers what usually changes on the way in: a renumbered heading, a renamed path.
+        if len(missing) > len(lines) * 0.1:
+            only_here.append({"file": name, "lines_not_on_default": len(missing), "lines_added": len(lines),
+                              "examples": [l[:120] for l in missing[:3]]})
+    return {"checked": checked, "already_on_default": checked - len(only_here), "only_here": only_here[:20]}
+
+
 def worktrees_section(root, default, pr_by_branch):
     porcelain = run(["git", "worktree", "list", "--porcelain"], cwd=root) or ""
     trees, cur = [], {}
@@ -147,6 +182,8 @@ def worktrees_section(root, default, pr_by_branch):
             entry["detached"] = branch is None
             dirty = run(["git", "status", "--porcelain"], cwd=path) or ""
             entry["uncommitted_files"] = len(dirty.splitlines())
+            if dirty:
+                entry["uncommitted_vs_default"] = uncommitted_vs_default(path, default)
             counts = run(["git", "rev-list", "--left-right", "--count", f"origin/{default}...{ref}"], cwd=path)
             if counts:
                 behind, ahead = map(int, counts.split())

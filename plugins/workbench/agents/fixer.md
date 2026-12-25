@@ -65,17 +65,19 @@ The PR is the shared record.
 
 Trim build and test output to the failures (`set -o pipefail; <cmd> 2>&1 |
 tail -40`; without `pipefail` a failing suite looks like a pass). Before you
-exit, stop anything you started and delete the caches your runs left that the
-repo doesn't ignore. A command that fits in 10 minutes runs in the foreground
+exit, stop anything you started (by its PID, not its name), and delete the
+caches your runs left that the repo doesn't ignore and the logs and scripts you
+wrote to scratch. A command that fits in 10 minutes runs in the foreground
 with `timeout: 600000`. A suite the repo's docs or CI config call slow, or put
 past 10 minutes, is a longer one: it runs as itself with Bash
 `run_in_background: true` (or your harness's background command mode), its output
 going to `<SCRATCH>/<issue>-<what>.log` if the lane card provided `SCRATCH` or
 `/tmp/orchestrate-<issue>-<what>.log` otherwise (always outside the worktree,
-where a stray file reads as uncommitted work), and then you end your turn. The
-harness wakes you when it exits, so there is nothing to poll, and nothing to
-attach a Monitor or wait loop to: each event from one wakes you and the
-orchestrator again.
+where a stray file reads as uncommitted work). If the tool says it will notify
+you when the command finishes, end your turn: the harness wakes you, and a
+loop or Monitor only wakes the orchestrator too. If it says background work
+ends with your final response, nothing will wake you: stay in the turn and
+block on the log in the foreground until the exit status is there.
 
 ## A finding can be wrong
 

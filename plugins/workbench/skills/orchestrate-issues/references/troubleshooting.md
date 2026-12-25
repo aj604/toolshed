@@ -61,9 +61,12 @@ over red" has nothing to say about this, so here is what it means in practice:
   order:
   1. *The harness's active agent list.* In Claude Code, `ListAgents` shows
      every agent you spawned as `running`, `completed` or `killed` (in other
-     harnesses, use the equivalent subagent/task list tool). An agent that is
-     missing or not `running`, with no hand-back, is dead.
-  2. *Its worktree*, when the list can't say. `git worktree list` maps the
+     harnesses, use the equivalent subagent/task list tool). `killed` or
+     missing is dead. `completed` with no hand-back only says its turn ended,
+     and an agent waiting on its own suite looks exactly like that, so step 2
+     decides. Replacing one on the list status alone has paid for a
+     duplicate review.
+  2. *Its worktree and processes.* `git worktree list` maps the
      lane's branch to a path; then
      `find <path> -type f -mmin -30 -not -path '*/.git/*' | head -3` shows
      whether anything was written in the last half hour, and

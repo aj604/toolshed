@@ -397,6 +397,26 @@ else:
         self.assertEqual(entry["uncommitted_files"], 1)
         self.assertEqual(entry["unpushed_commits"], 1)
 
+    def test_uncommitted_files_that_already_landed_are_told_apart_from_unique_ones(self):
+        for name in ("landed", "unique"):
+            self.git("worktree", "add", "-q", "-b", name, str(self.root / name))
+        note = "".join(f"Decision line number {n} of the record.\n" for n in range(12))
+        (self.root / "landed/0062-queue.md").write_text("# 0062 Queue\n" + note)
+        (self.root / "landed/guide.md").write_text("The queue section.\n")
+        (self.root / "unique/new.py").write_text("print('only here')\n")
+        # The same work lands from elsewhere: one file renumbered, the other edited again afterwards.
+        (self.repo / "0063-queue.md").write_text("# 0063 Queue\n" + note)
+        (self.repo / "guide.md").write_text("The queue section.\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "land the queue work")
+        (self.repo / "guide.md").write_text("The queue section, reworded.\n")
+        self.git("commit", "-qam", "reword")
+        self.git("push", "-q", "origin", "main")
+        trees = {Path(t["path"]).name: t for t in self.gather([])["worktrees"]}
+        self.assertEqual(trees["landed"]["uncommitted_vs_default"], {"checked": 2, "already_on_default": 2, "only_here": []})
+        self.assertEqual([f["file"] for f in trees["unique"]["uncommitted_vs_default"]["only_here"]], ["new.py"])
+        self.assertTrue(trees["unique"]["uncommitted_vs_default"]["only_here"][0]["examples"], "the leftover lines are shown")
+
     def test_transcripts_are_dated_by_their_last_event_not_file_mtime(self):
         root = self.gather([])["repo"]["root"]
         project = Path(self.env["HOME"]) / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", root)
@@ -809,6 +829,28 @@ print(json.dumps({"target_directory": os.path.join(os.getcwd(), "target"),
         self.assertFalse(nested.exists())
         for path in (opened, unrelated, claude_wt):
             self.assertTrue(path.is_dir())
+
+    def test_anywhere_finds_finished_worktrees_outside_the_repo_and_spares_idle_sessions(self):
+        ext = self.root / "home/.t3/worktrees/repo"
+        trees = {}
+        for n, (name, state) in enumerate({"t3-merged": "MERGED", "t3-dirty": "MERGED", "t3-open": "OPEN"}.items(), 30):
+            trees[name] = self.worktree(name, f"b-{name}", base_dir=ext)
+            sha = self.commit(trees[name], f"{name}\n")
+            self.git("-C", trees[name], "push", "-q", "origin", f"b-{name}")
+            self.pr(n, sha, f"b-{name}", state)
+        (trees["t3-dirty"] / "notes.txt").write_text("not committed\n")
+        trees["t3-session"] = self.worktree("t3-session", "b-session", base_dir=ext)     # no commits: a thread may be using it
+        agent = self.worktree("agent-1", "b-agent")
+        sha = self.commit(agent, "agent\n")
+        self.git("-C", agent, "push", "-q", "origin", "b-agent")
+        self.pr(40, sha, "b-agent", "MERGED")
+
+        got = self.prune("--anywhere", "--idle", "0", "--apply")
+        self.assertEqual({n for n, r in got.items() if r["action"] == "removed"}, {"t3-merged", "agent-1"})
+        self.assertEqual(set(got), {*trees, "agent-1"})
+        self.assertTrue(self.repo.is_dir())
+        for name in ("t3-dirty", "t3-open", "t3-session"):
+            self.assertTrue(trees[name].is_dir(), name)
 
     def test_path_selects_exactly_the_named_worktree(self):
         # A hillclimb: rounds squash-merge into a feature branch. The orchestrator sits detached

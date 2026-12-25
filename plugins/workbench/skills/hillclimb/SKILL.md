@@ -38,7 +38,15 @@ template.
   next. A round that turns out not worth shipping still counts if the ledger
   says why, but try a different target before you give one up. "Keep going for
   another N" continues the numbering on the same feature branch.
-- **One agent per round.** You orchestrate. Each round's work goes to a fresh
+- **A target instead of a count** ("cut the build to a tenth"). The run is
+  still rounds: measure the baseline, put the target and a budget of 10 rounds
+  in the ledger, tell the user both, and keep going until the target is met or
+  the budget is spent. If you stop short of the target, lead with the number
+  you reached and what blocks the rest.
+- **One agent per round.** You orchestrate, also when the prompt reads like a
+  single investigation. Measuring and finding causes is yours. Once you know a
+  cause, fixing it is a round, even if you can already see the one-line diff:
+  you never run `git commit` on the source. Each round's work goes to a fresh
   implementer subagent, so its context holds only that round's target and
   yours stays free for running every round.
 - **Merge authority.** "Merge it on green CI" means merge each round's PR into

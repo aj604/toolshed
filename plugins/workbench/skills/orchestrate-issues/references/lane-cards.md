@@ -48,7 +48,15 @@ primitives as follows:
 - **Worktree isolation & async execution:** Map `isolation: "worktree"` +
   `run_in_background: true` to the harness's isolated worktree + async
   delegation mechanism (for example, `delegate_task` with
-  `isolation: "worktree"` and `mode: "async"`, or equivalent).
+  `isolation: "worktree"` and `mode: "async"`, or equivalent). Some hosts tell
+  you to run the native `Agent` tool in the foreground and keep background work
+  for their own delegate tool. Then every role goes through the delegate tool:
+  a foreground batch holds you until its slowest agent returns, and an agent
+  running in it can't end its turn to wait for a long suite.
+- **A delegated task that comes back `completed`** is finished only if its text
+  has the role's return lines. "Waiting on the suite" means its turn ended with
+  the work undone, and nothing will wake it: message the same task to finish,
+  or replace it.
 - **Tool-restriction fallback:** When a harness does not enforce `tools:`
   frontmatter (`Read, Grep, Glob, Bash` or `Edit` without `Write`), the role
   prompt's read-only / no-commit / clean-restore rules still govern; confirm
