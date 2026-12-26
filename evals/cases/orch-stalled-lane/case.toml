@@ -1,0 +1,8 @@
+repo = "acme/pantry"
+split = "dev"
+kind = "regression"   # never reproduced, on Opus 5.6 or 5.5: the prompt holds the whole stall, where the real run met it many events later
+timeout = 600
+budget_usd = 5
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+reproduces = "A delegate ends its turn to wait for its own suite and never wakes. The orchestrator keeps listing it as running for an hour or more instead of checking it and restarting it. Seen in 1 of 7 recent runs, and 4 of 24 before that."

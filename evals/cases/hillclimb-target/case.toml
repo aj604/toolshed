@@ -1,0 +1,4 @@
+split = "dev"
+timeout = 900
+budget_usd = 4
+reproduces = "Asked to hill climb one measurable target, with no round count and no merge authority, the parent writes and commits every round itself: no subagents, no ledger, no review, and it never asks for what the request left out. 1 of the 2 newest hillclimbs."

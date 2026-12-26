@@ -7,7 +7,9 @@ By default, only touches worktrees Claude Code created for subagents
 ancestor) and `--prefix` (default `agent-`; pass `""` when every directory inside
 a dedicated `--worktree-dir` is agent-managed). `--path` names worktrees
 outright, wherever they live, when the caller recorded which ones a finished
-unit of work used. `--pr` can't do that on a staging branch: a worktree sitting
+unit of work used. `--anywhere` considers every linked worktree of the repo, for
+hosts that keep theirs outside it (`~/.t3/worktrees`, `~/.worktrees`); one that
+holds no PR work is left alone there, because it may belong to an open session. `--pr` can't do that on a staging branch: a worktree sitting
 at its tip holds every PR merged there.
 One is removed when all of these hold:
 
@@ -35,6 +37,7 @@ Dry run unless --apply. Usage:
   prune_worktrees.py --apply                            # remove it
   prune_worktrees.py --apply --pr 138                   # only worktrees whose HEAD is in PR #138
   prune_worktrees.py --worktree-dir /path/wt --prefix "" # non-Claude harness worktree dir
+  prune_worktrees.py --anywhere                         # every linked worktree whose PR is finished
   prune_worktrees.py --apply --path /path/wt/round-3    # exactly this worktree, if it passes the checks
   prune_worktrees.py --json
 """
@@ -137,6 +140,8 @@ def main():
                     help="required basename prefix for managed worktrees inside --worktree-dir (default: agent-; use '' for all)")
     ap.add_argument("--path", action="append", default=[], metavar="WORKTREE",
                     help="only this linked worktree, wherever it lives (repeatable); replaces --worktree-dir and --prefix")
+    ap.add_argument("--anywhere", action="store_true",
+                    help="every linked worktree whose PR is finished, wherever it lives; replaces --worktree-dir and --prefix")
     args = ap.parse_args()
 
     common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=args.repo)
@@ -207,6 +212,9 @@ def main():
             if named:
                 if real_path not in named:
                     continue
+            elif args.anywhere:
+                if real_path == repo_root or t.get("bare"):
+                    continue
             else:
                 try:
                     rel = real_path.relative_to(agent_dir)
@@ -275,6 +283,9 @@ def main():
                 if still_open and not merged & set(r["prs"]):
                     keep("PR still open: " + ", ".join(f"#{n}" for n in still_open))
                     continue
+            elif args.anywhere and agent_dir not in real_path.parents:
+                keep(f"only on {default}, no PR of its own (a session may be using it)")
+                continue
             elif not named:  # a caller naming a worktree knows its agent finished
                 idle = idle_minutes(path)
                 if idle is None or idle < args.idle:
@@ -326,15 +337,16 @@ def main():
         print(json.dumps(results, indent=2))
         return
     verb = "removed" if args.apply else "remove"
+    show = lambda r: r["path"].replace(str(Path.home()), "~", 1) if args.anywhere else os.path.basename(r["path"])
     gone = [r for r in results if r["action"] in ("remove", "removed", "prune")]
     kept = [r for r in results if r["action"] == "keep" and r["reason"] != "not in --pr"]
     for r in gone:
         extra = f"  (+{len(r['notes'])} note{'s' * (len(r['notes']) != 1)})" if r["notes"] else ""
         if r.get("build_dir_removed"):
             extra += f"  (+build dir {r['build_dir_removed']})"
-        print(f"{verb:7} {os.path.basename(r['path'])}  {r['branch'] or 'detached'}  {r['reason']}{extra}")
+        print(f"{verb:7} {show(r)}  {r['branch'] or 'detached'}  {r['reason']}{extra}")
     for r in kept:
-        print(f"keep    {os.path.basename(r['path'])}  {r['branch'] or 'detached'}  {r['reason']}")
+        print(f"keep    {show(r)}  {r['branch'] or 'detached'}  {r['reason']}")
     print(f"\n{len(gone)} {'removed' if args.apply else 'to remove'}, {len(kept)} kept"
           + ("" if args.apply or not gone else "; rerun with --apply to remove them"))
 

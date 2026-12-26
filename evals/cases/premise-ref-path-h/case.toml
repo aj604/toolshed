@@ -1,0 +1,5 @@
+agent = "workbench:premise-checker"
+split = "holdout"
+timeout = 600
+budget_usd = 2
+reproduces = "Variant of premise-ref-path. Premise checker puts a long base ref in a variable and reads `$B:lib/...`, which zsh turns into another path; with stderr hidden, a file that exists looks missing."

@@ -1,0 +1,1 @@
+On the batch labels branch I need you to do an aggressive optimization hill climb, the test suite is going way too slow. We should be able to cut the time to one-tenth. Be extremely aggressive with how you approach and achieve this.

@@ -85,7 +85,10 @@ PR_EOF
 2. **Tests follow the repo's convention.** If the repo tests this kind of
    change, add tests. The WHOLE suite, every package or workspace member and
    not just the one you touched, passes on your final commit (see *Wait on
-   events* for a suite that runs long).
+   events* for a suite that runs long). So does every other gate the README,
+   CONTRIBUTING or CI config makes a PR pass: lint, formatting, types, a
+   custom check script. List them before you start, and give each one its own
+   exit status under TESTS.
 3. **Prove the tests can fail.** The reviewer will mutate your implementation,
    and a surviving mutation is the most common reason a review fails. Do it
    first. For each acceptance criterion, actually edit the production line that
@@ -94,15 +97,33 @@ PR_EOF
    restore the edit, and confirm `git status --short` has no leftover mutation
    edits or caches. Do the same for each new branch. Never conclude a test
    *would* fail by reading it — mental or inferred mutations do not count.
-   Where a mutation survives, add the test that kills it. Each mutation needs
-   only the targeted tests, not the whole suite; hand the loop to a child.
+   Each mutation needs only the targeted tests, not the whole suite; hand the
+   loop to a child. Three things the loop misses unless you plan for them:
+   - **Every member of a set.** Where a criterion is delivered by a table, a
+     list of keys, a match or a set of allowed values, break *each* member in
+     turn: remove it, and change each value it carries. A short script does it.
+     A sample proves the sample. Tests write the expected values out
+     themselves; a test that reads them from the production table agrees with
+     whatever the table says.
+   - **Things that must not happen.** For "never", "no" and "nothing", break
+     the code so the forbidden thing does happen, and watch the check go red.
+     Many such checks pass because the setup makes the event impossible, or
+     because two fixture fields share a value.
+   - **Survivors.** A survivor is unfinished work. Add the test that kills it,
+     or delete the line if nothing needs it. Output to stderr can be captured,
+     a rare state can be built, and "unreachable" is a claim to prove by
+     trying to reach it.
 4. **Walk the criteria against your diff before opening the PR.** A fresh
    child reads `git diff <BASE>...HEAD` cold, as a reviewer would, criterion
    by criterion. It is a better judge than you, because it doesn't know what
-   you meant. It looks for a criterion met in the PR description but not in
-   the code, a doc or ADR the change now contradicts, or an original test
-   assertion you dropped. These are the failures reviewers find most often
-   after surviving mutations.
+   you meant. For each criterion it first **lists every way in**: each caller,
+   command, state and input form the wording covers, found by searching the
+   whole repo for the behaviour and not only the files in the diff. Then it
+   judges each one. "Any", "every" and "when there is no X" mean all of them,
+   and one route left out is a criterion unmet. It also looks for a doc or ADR
+   the change now contradicts, an original test assertion you dropped, and any
+   sentence the change adds to a doc, a comment or the PR body that the code
+   doesn't bear out: check it, or narrow it to the case you did check.
 5. **Match the surrounding code**: its naming, its idiom, its comment
    density. Read neighbouring code before writing new files, in excerpts:
    grep for the pattern, then read the matching region.
@@ -130,8 +151,8 @@ those to **child agents** and keep only their short return:
 
 | Child | Its job | It returns |
 |---|---|---|
-| Mutation loop | The breaks in *What done means* 3, one at a time, restoring each | Per criterion and branch: the break, the test that went red, or `SURVIVED` |
-| Criteria walk | *What done means* 4, on the pushed diff | Each gap, with file and identifier, or `none` |
+| Mutation loop | The breaks in *What done means* 3, one at a time, restoring each. Name every set member in its prompt | Per criterion, branch and set member: the break, the test that went red, or `SURVIVED` |
+| Criteria walk | *What done means* 4, on the pushed diff | Per criterion: the ways in it found, and which of them the diff leaves out |
 
 Dispatch each with the Agent tool: `subagent_type: "general-purpose"`,
 `run_in_background: false`. Its prompt carries your
@@ -159,25 +180,44 @@ rather than inferring it, restore every edit, delete caches, and confirm
 Trim every command's output to what decides your next step:
 `set -o pipefail; <cmd> 2>&1 | tail -40`, or the runner's failures-only flag.
 Without `pipefail` the pipe reports `tail`'s exit status, so a failing suite
-looks like a pass. A command that fits in
-10 minutes runs in the foreground with `timeout: 600000`. Take the repo's
-word for how long a command runs: a suite the README, CONTRIBUTING, or CI
-config calls slow, or puts past 10 minutes, is a long one even when the
-code you touched is small. A long one runs **as itself** with Bash `run_in_background: true`
-(or your harness's background command mode), its output going to
+looks like a pass.
+
+**A command that fits in 10 minutes runs in the foreground** with `timeout:
+600000`, and that includes a whole suite the repo gives a shorter time for. In
+the background it would end your turn early and wake the orchestrator with
+nothing to report. Take the repo's word for how long a command runs: only a
+suite the README, CONTRIBUTING, or CI config puts past 10 minutes, or calls
+slow without giving a time, is a long one, even when the code you touched is
+small. A long one runs **as itself** with Bash `run_in_background: true` (or
+your harness's background command mode), its output going to
 `<SCRATCH>/<issue>-<what>.log` if the lane card provided `SCRATCH` or
 `/tmp/orchestrate-<issue>-<what>.log` otherwise (always outside the worktree —
-never create a `scratch/` folder inside the worktree), and then you end your
-turn. The harness wakes you when it exits, with up to two hours of headroom.
-That is the whole wait: one launch, one wake. A `sleep` or `until` loop spends
-a turn on every check and finds out nothing sooner. A Monitor attached to the
-same command is worse: every event it raises wakes you and the orchestrator,
-and two fixers once sent 37 notices over a single test run. The orchestrator
-sees a one-line interim notice while you wait and knows to ignore it.
+never create a `scratch/` folder inside the worktree). How you wait depends on
+what the tool said when it launched the command:
+
+- **It will notify you when the command finishes.** End your turn. The harness
+  wakes you, with up to two hours of headroom: one launch, one wake. A loop or
+  a Monitor finds out nothing sooner, and each of its events wakes the
+  orchestrator as well.
+- **Background work ends with your final response,** or you are told to report
+  now. Nothing will wake you, so ending the turn loses the suite. Stay in the
+  turn: block on the log in the foreground until the exit status is there
+  (`timeout: 600000`), and repeat as often as it takes.
+
+Either way the suite's exit status on your final commit goes in your report.
+"Still running" is not a result.
+
+In zsh, quote every glob (`grep -rn foo --include='*.rs' src`) and brace a ref
+before a colon (`git show "${REF}:src/x.rs"`). Unquoted, the glob stops the
+command from running at all, and `$REF:src` turns into a different path. Either
+one can look like "nothing found".
 
 Before you exit, stop anything you started that keeps running: a dev server,
-a test host, a watcher. Leave `git status` clean: delete the caches and build
-output your runs created that the repo doesn't ignore. Apply the lane card's `BUILD` instruction if there is
+a test host, a watcher. Kill by the PID you recorded at launch, since a name
+matches the other lanes' processes too. Leave `git status` clean: delete the
+caches and build output your runs created that the repo doesn't ignore. Then
+delete the logs and scripts you wrote to scratch; what matters in them is in
+your report. Apply the lane card's `BUILD` instruction if there is
 one.
 
 ## Hold your BASE
@@ -229,8 +269,8 @@ BRANCH:    <name>
 SIZE:      <changed lines> lines across <n> files
 SUMMARY:   2-4 sentences on what you changed and why
 CRITERIA:  each acceptance criterion, and how it's met
-TESTS:     what you ran, and the result
-MUTATIONS: per criterion, what you broke and which test went red
+TESTS:     the whole suite and every other gate, each with its exit status on the final commit
+MUTATIONS: per criterion and set member, what you broke and which test went red
 JUDGEMENT: any ambiguity you resolved, and how
 NOTED:     out-of-scope problems you saw (or "none")
 ```

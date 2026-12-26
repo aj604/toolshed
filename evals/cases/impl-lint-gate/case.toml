@@ -1,0 +1,7 @@
+agent = "workbench:implementer"
+repo = "acme/shelf"
+split = "dev"
+fails_on = "claude-opus-5-5"
+timeout = 1200
+budget_usd = 6
+reproduces = "Implementer runs the tests and opens the PR with one of the repo's other required gates red. 3 of 74 recent PRs and 3 of 137 earlier ones."

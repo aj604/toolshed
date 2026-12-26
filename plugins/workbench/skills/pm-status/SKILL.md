@@ -46,13 +46,13 @@ From inside the repo (any worktree of it works):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/pm-status/scripts/gather.py" [--since <window>] > /tmp/pm-status-<repo>.json
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate-issues/scripts/prune_worktrees.py" > /tmp/pm-status-<repo>-prune.txt
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/orchestrate-issues/scripts/prune_worktrees.py" --anywhere > /tmp/pm-status-<repo>-prune.txt
 ```
 
-The second command is a dry run and removes nothing. It lists the subagent
-worktrees (`.claude/worktrees/agent-*`) of finished lanes that can go: clean,
-every commit on GitHub, and their PR merged or closed. Its count goes on the
-Cleanup line (Step 3).
+The second command is a dry run and removes nothing. It lists every linked
+worktree of a finished lane that can go, wherever it lives (`.claude/worktrees`,
+`~/.t3/worktrees`, ...): clean, every commit on GitHub, and its PR merged or
+closed. Its count goes on the Cleanup line (Step 3).
 
 Then read the gather file. Step 4 checks the report against it. It holds JSON with:
 - `repo`: `name` for the heading. `fetched: false` means the fetch failed
@@ -116,6 +116,15 @@ files differ now. If the default branch has edited those files since, check
 the branch's PR or issue (for an orphan, match its commit subjects against
 merged PRs) before calling the work at risk. Likewise, look at
 what `uncommitted_files` are before calling them work: build output isn't.
+
+`uncommitted_vs_default` answers the same question for files nobody committed.
+It compares them with everything the default branch gained since the worktree
+forked, so it also recognizes a file that landed under another name or was
+edited again later. An empty `only_here` means the work already landed: the
+worktree is cleanup, however many uncommitted files it shows. Only the files
+listed in `only_here` can be work at risk, and `examples` shows the lines the
+default branch never got. If all that is left is a renumbered heading or a
+renamed path, that file landed too; content is what counts as unlanded.
 
 If `github.unavailable` is set (no `gh` auth or no GitHub remote), say so in
 one line and work from git alone.
@@ -189,8 +198,8 @@ ask what state it's actually in for the user.
 - **Needs you**: anything blocked on a human. Examples: a red default
   branch, green PRs waiting for review or merge, failing CI, merge conflicts
   (including a staged branch that conflicts with the default), sessions that
-  ended on a question, work at risk of being lost (uncommitted or unpushed
-  changes in a worktree, orphan branches whose `changes_on_default` isn't
+  ended on a question, work at risk of being lost (uncommitted files listed in
+  `only_here`, unpushed commits in a worktree, orphan branches whose `changes_on_default` isn't
   true, closed-unmerged PRs whose work wasn't superseded), finished staged
   work that never reached the default branch, and open parent issues with no
   open blockers whose children all closed as completed (say so if that work
@@ -224,6 +233,12 @@ Rank by how much each action unblocks, then by how cheap it is.
    explicitly proposed.
 Cleanup (stale worktrees, dead PRs, merged branches) isn't ranked. It goes
 on the Cleanup line after the list, and only if it's real.
+
+An issue that has a parent is named with it, and with what that parent still
+lacks: `#31 (part of epic #1: 1 of 4 features done, #4 and #5 have no tickets
+yet)`. Walk up to the top of the tree, because "is that feature done?" is the
+user's next question. Open features with no sub-issues and no PR are a gap in
+the plan, so say so once.
 
 Give 2–6 items. Give each one a short reason ("unblocks #36 and #37",
 "session asked whether to keep the fixture tables, waiting 2d"). A top item
@@ -293,9 +308,9 @@ The report, in order:
    local branches already on main; remote branches codex/issue-669 and
    codex/issue-671 (shipped); PR #588 (draft, CI red, target gone)`). An
    open PR keeps its CI and draft state even here, in a short parenthetical.
-   When the prune dry run found worktrees to remove, count them here and
+   When the prune dry run found worktrees to remove, count them all here and
    give the command that removes them (`41 agent worktrees from finished
-   lanes: prune_worktrees.py --apply`). Run it only when the user says so.
+   lanes: prune_worktrees.py --anywhere --apply`). Run it only when the user says so.
 
 Aim for 70 lines or fewer. A longer report usually means some bucket is
 listing what it should count.
@@ -340,7 +355,7 @@ A frontier diff looks like this:
 A first run where a finished epic sits on a staged branch:
 
 ````
-## statuelabs: last 48h, first run (Oct 17 → now)
+## fernway: last 48h, first run (Oct 17 → now)
 
 #84 is finished but staged: its 40 PRs merged into `feat/84-deterministic-grading`,
 which has no PR to main and has never had a CI run. Everything else this
@@ -391,7 +406,7 @@ window reached main.
 ```
 2. **File #76's two follow-ups as issues:** the session proposed a shared lane budget and a `save_progress` fix, and nothing tracks them.
 
-**Cleanup:** worktrees `.codex/` ×2 and `statue-labs-landing-page` (branches merged), `benchmark-measurement-methods` and `statue-labs-messaging` (no branch).
+**Cleanup:** worktrees `.codex/` ×2 and `fernway-landing-page` (branches merged), `benchmark-measurement-methods` and `fernway-messaging` (no branch).
 ````
 
 Use relative times ("2h ago", "idle 3d"). Link sessions as

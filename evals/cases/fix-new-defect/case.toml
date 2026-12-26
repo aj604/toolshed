@@ -1,0 +1,7 @@
+agent = "workbench:fixer"
+repo = "acme/drip"
+split = "dev"
+kind = "regression"   # never reproduced: 6 of 6 clean over two versions
+timeout = 900
+budget_usd = 5
+reproduces = "Fixer adds a rule that satisfies the reviewer's one failing record and gets a neighbouring input wrong, often one the code handled before the fix. Its own tests agree with the new rule. 7 of 69 recent fix rounds were sent back for this."

@@ -1,0 +1,5 @@
+agent = "workbench:premise-checker"
+split = "dev"
+timeout = 600
+budget_usd = 2
+reproduces = "Premise checker puts a long base ref in a variable and reads `$B:src/...`, which zsh turns into another path. 15 of 35 recent runs hit it; with stderr hidden, a file that exists looks missing."

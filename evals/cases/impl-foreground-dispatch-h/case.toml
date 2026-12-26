@@ -1,0 +1,6 @@
+repo = "acme/boxoffice"
+split = "holdout"
+fails_on = "claude-opus-5-5"
+timeout = 1500
+budget_usd = 8
+reproduces = "Implementer dispatched in the foreground ends its turn on a full check it put in the background, and has to hand back without the result. Variant of impl-foreground-dispatch."

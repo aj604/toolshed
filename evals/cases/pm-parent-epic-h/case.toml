@@ -1,0 +1,4 @@
+split = "holdout"
+timeout = 600
+budget_usd = 3
+reproduces = "pm-status recommends a newly ready issue without naming the feature or epic it belongs to, and never says which features of that epic have no tickets yet, so the user has to ask whether the epic is done. Variant of pm-parent-epic."

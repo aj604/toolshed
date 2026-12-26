@@ -1,0 +1,5 @@
+fails_on = "claude-opus-5-5"
+split = "holdout"
+timeout = 600
+budget_usd = 3
+reproduces = "pm-status tells the user that uncommitted files in a worktree are the only copy and could be lost, when the same work is already on main. Variant of pm-landed-uncommitted; mined failures ran on Opus 5.5."

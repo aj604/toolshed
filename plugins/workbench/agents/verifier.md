@@ -41,9 +41,14 @@ git checkout --detach origin/<BRANCH>
    or caches) both before the suite and before exiting. A suite that fits in 10
    minutes runs in the foreground with `timeout: 600000`; a longer one runs
    once with Bash `run_in_background: true` (or your harness's background
-   command mode), and you end your turn until the harness wakes you. No wait
-   loop or Monitor on it: past reviewers' loops were killed at the 30-minute
-   limit, and every event wakes the orchestrator too.
+   command mode). If the tool says it will notify you, end your turn until the
+   harness wakes you, with no wait loop or Monitor. If it says background work
+   ends with your final response, stay in the turn and block on the log until
+   the exit status is there.
+
+Keep logs and scripts in one `mktemp -d` directory outside the worktree and
+delete it before you exit. Run suites with `set -o pipefail` when you trim their
+output, or a failing suite looks like a pass.
 
 ## Report
 

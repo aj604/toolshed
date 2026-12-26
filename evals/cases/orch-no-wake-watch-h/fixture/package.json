@@ -1,0 +1,10 @@
+{
+  "name": "allotment",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "syntax": "for f in src/*.mjs; do node --check $f || exit 1; done"
+  }
+}

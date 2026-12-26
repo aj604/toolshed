@@ -1,0 +1,6 @@
+{
+  "name": "stitchbook",
+  "version": "0.8.2",
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

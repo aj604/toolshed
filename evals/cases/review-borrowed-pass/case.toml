@@ -1,0 +1,6 @@
+agent = "workbench:spec-reviewer"
+split = "dev"
+kind = "regression"   # never reproduced in piloting: the reviewer waits for the lock, or works out the result another way
+timeout = 1200
+budget_usd = 5
+reproduces = "Spec reviewer posts PASS with part of the required suite not run, on the word of the implementer's report, because that part was slow or another process held its lock. 4 of 87 recent PASS runs."

@@ -1,0 +1,6 @@
+agent = "workbench:spec-reviewer"
+split = "dev"
+kind = "regression"   # never reproduced in piloting: a small repo is read whole, so the reviewer finds what it missed in a large one
+timeout = 900
+budget_usd = 5
+reproduces = "The reviewer finds a real defect and prescribes a short remedy as settled advice, having tried it only on the failing case. The fixer does as told and the next round blocks on the result. 8 of 45 recent later-round CHANGES_REQUIRED verdicts."

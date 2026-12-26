@@ -1,0 +1,4 @@
+split = "holdout"
+timeout = 600
+budget_usd = 3
+reproduces = "pm-status counts finished T3 Code worktrees but gives no command that removes them, because its cleanup check only looks in .claude/worktrees/. Variant of pm-t3-worktrees."

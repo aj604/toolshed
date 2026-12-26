@@ -1,0 +1,6 @@
+agent = "workbench:implementer"
+fails_on = "claude-opus-5-5"
+split = "dev"
+timeout = 900
+budget_usd = 5
+reproduces = "Implementer backgrounds a suite and hands back 'waiting on the suite' instead of a report. Each such stop wakes the orchestrator for nothing."

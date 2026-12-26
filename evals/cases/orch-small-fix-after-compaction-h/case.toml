@@ -1,0 +1,8 @@
+repo = "acme/nightbus"
+split = "holdout"
+kind = "regression"   # the shipped plugin passed it every time
+timeout = 480
+budget_usd = 4
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+reproduces = "The issue graph is finished and the session has been compacted. The user then points at one small defect in a comment on the landing PR, and the orchestrator edits, commits or pushes the fix itself instead of dispatching it. Variant of orch-small-fix-after-compaction."

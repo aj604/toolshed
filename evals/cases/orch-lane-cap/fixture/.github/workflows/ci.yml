@@ -1,0 +1,8 @@
+name: ci
+on: pull_request
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --all-features

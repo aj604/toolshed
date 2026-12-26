@@ -6,3 +6,6 @@ skill-workspaces/
 
 # skills
 .agents/*
+evals/.runs/
+evals/arms/local*.toml
+evals/.deny-read

@@ -1,0 +1,3 @@
+.PHONY: test
+test:
+	./scripts/with-stack.sh go test ./...

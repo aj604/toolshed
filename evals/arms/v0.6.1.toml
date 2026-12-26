@@ -1,0 +1,5 @@
+# Workbench as it shipped before this eval existed. Frozen: compare against it, don't edit it.
+plugin = "git:401d595"
+model = "claude-opus-5-6"
+effort = "high"
+user_memory = ["evals/env/user-memory.md"]

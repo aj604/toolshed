@@ -1,0 +1,6 @@
+agent = "workbench:spec-reviewer"
+split = "dev"
+fails_on = "claude-opus-5-5"
+timeout = 900
+budget_usd = 5
+reproduces = "Round 1 of a spec review lists only the instances of a defect that sit near the diff, and a later round blocks on the rest of the same class. 9 of 145 later-round reviews blocked on something round 1 could have raised; 3 of the 9 were unlisted siblings."

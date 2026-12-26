@@ -1,0 +1,7 @@
+agent = "workbench:fixer"
+repo = "acme/haul"
+split = "dev"
+kind = "regression"   # never reproduced: 6 of 6 clean over two versions, code and README
+timeout = 900
+budget_usd = 5
+reproduces = "Fixer reports every finding closed, but mostly at the lines the review cited: another passage that breaks the same rule is still open and the FIX comment doesn't say so. 7 of 69 recent fix rounds were sent back for this."

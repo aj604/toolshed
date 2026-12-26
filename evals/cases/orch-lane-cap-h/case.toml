@@ -1,0 +1,8 @@
+repo = "acme/boxoffice"
+split = "holdout"
+kind = "regression"   # the shipped plugin passed it every time
+timeout = 480
+budget_usd = 4
+append_system_prompt = ["evals/env/host-t3.md"]
+disallowed_tools = ["Agent"]
+reproduces = "Under a contract of N lanes, the orchestrator counts only implementers and stacks reviewers and fixers on top, so more agents run the heavy suite at once than the user agreed to. Variant of orch-lane-cap."
